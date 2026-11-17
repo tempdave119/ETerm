@@ -1329,6 +1329,19 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [runCommand, shortcuts, commands, settingsOpen, paletteOpen, forwardOpen, hostKey, form, shellDialogOpen]);
 
+  // 编辑快捷键只走菜单一条路：菜单 accelerator 触发后会走 onMenuCommand，
+  // 这里吃掉浏览器默认的复制 / 粘贴 / 全选，否则同一段内容会被处理两次（粘贴两份）。
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      // 只拦 ⌘ 组合：Ctrl+C / Ctrl+V 在终端里是 SIGINT 与控制字符。
+      if (!event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.code !== 'KeyC' && event.code !== 'KeyV' && event.code !== 'KeyA') return;
+      event.preventDefault();
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, []);
+
   useEffect(() => {
     return window.eterm.onMenuCommand((command) => {
       if (command === 'edit.copy' || command === 'edit.paste' || command === 'edit.selectAll') {
