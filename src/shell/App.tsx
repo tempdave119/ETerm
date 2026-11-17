@@ -1329,14 +1329,18 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [runCommand, shortcuts, commands, settingsOpen, paletteOpen, forwardOpen, hostKey, form, shellDialogOpen]);
 
-  // 编辑快捷键只走菜单一条路：菜单 accelerator 触发后会走 onMenuCommand，
-  // 这里吃掉浏览器默认的复制 / 粘贴 / 全选，否则同一段内容会被处理两次（粘贴两份）。
+  // 输入框的编辑快捷键：菜单不注册 accelerator，浏览器默认粘贴在 Electron 里不可靠，
+  // 这里在捕获阶段接管 ⌘C / ⌘V / ⌘A；终端由 xterm 自己的键盘处理，不经过这里。
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      // 只拦 ⌘ 组合：Ctrl+C / Ctrl+V 在终端里是 SIGINT 与控制字符。
       if (!event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.code !== 'KeyC' && event.code !== 'KeyV' && event.code !== 'KeyA') return;
+      const active = document.activeElement;
+      if (resolveEditTarget(active) !== 'input') return;
       event.preventDefault();
+      const command =
+        event.code === 'KeyC' ? 'edit.copy' : event.code === 'KeyV' ? 'edit.paste' : 'edit.selectAll';
+      applyEditCommandToInput(command, active as HTMLInputElement | HTMLTextAreaElement);
     };
     document.addEventListener('keydown', onKeyDown, true);
     return () => document.removeEventListener('keydown', onKeyDown, true);

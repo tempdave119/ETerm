@@ -34,6 +34,21 @@ async function waitFor(check, timeoutMs, label) {
   throw new Error(`等待超时：${label}${lastError ? `（${lastError.message}）` : ''}`);
 }
 
+// 发真实 ⌘ 组合键：走渲染层键盘监听（终端由 xterm 处理，输入框由 App 的捕获监听处理）。
+async function pressMetaKey(client, code, key, virtualKeyCode) {
+  for (const type of ['rawKeyDown', 'keyUp']) {
+    await client.send('Input.dispatchKeyEvent', {
+      type,
+      modifiers: 4,
+      key,
+      code,
+      windowsVirtualKeyCode: virtualKeyCode,
+      nativeVirtualKeyCode: virtualKeyCode,
+    });
+    await delay(50);
+  }
+}
+
 function setInputScript(selector, value) {
   return `(() => {
     const input = document.querySelector(${JSON.stringify(selector)});
@@ -426,6 +441,34 @@ try {
     );
   }
 
+  // 终端编辑快捷键：⌘V 只粘一次，⌘A / ⌘C 能全选并写回剪贴板。
+  // 菜单不注册 accelerator，这里走的是 xterm 的键盘处理，防止再出现两份处理器叠加。
+  const editMarker = `edit-key-${Date.now().toString(36)}`;
+  await evaluate(`window.eterm.writeClipboard(${JSON.stringify(editMarker)})`);
+  await evaluate(`document.querySelector('.xterm-helper-textarea')?.focus()`);
+  await pressMetaKey(client, 'KeyV', 'v', 86);
+  await waitFor(
+    async () => String(await evaluate(`window.__etermDebug.read(${JSON.stringify(sessionId)})`)).includes(editMarker),
+    5_000,
+    '终端 ⌘V 粘贴',
+  );
+  const pastedCount = await evaluate(`(() => {
+    const text = window.__etermDebug.read(${JSON.stringify(sessionId)});
+    return (text.match(new RegExp(${JSON.stringify(editMarker)}, 'g')) ?? []).length;
+  })()`);
+  if (pastedCount !== 1) throw new Error(`终端 ⌘V 应只粘一次，实际 ${pastedCount} 次`);
+  // 清掉命令行里的粘贴内容，避免影响后续操作。
+  await evaluate(`window.__etermDebug.type(${JSON.stringify(sessionId)}, "\\u0003")`);
+
+  await evaluate(`window.eterm.writeClipboard('')`);
+  await evaluate(`document.querySelector('.xterm-helper-textarea')?.focus()`);
+  await pressMetaKey(client, 'KeyA', 'a', 65);
+  await pressMetaKey(client, 'KeyC', 'c', 67);
+  const copied = await evaluate(`window.eterm.readClipboard()`);
+  if (!copied.ok || typeof copied.value !== 'string' || !copied.value.includes(MARKER)) {
+    throw new Error(`终端 ⌘A + ⌘C 未写回剪贴板：${JSON.stringify(copied).slice(0, 120)}`);
+  }
+
   // 终端内搜索：⌘F 打开搜索条，输入后跳转，关闭后终端仍可正常输入。
   await evaluate(
     `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', metaKey: true, bubbles: true }))`,
@@ -435,19 +478,19 @@ try {
     5_000,
     '打开终端搜索',
   );
-  // 搜索框粘贴：macOS 的 ⌘V 由编辑菜单承载，渲染层按焦点读剪贴板写入输入框。
+  // 搜索框粘贴：⌘V 由渲染层捕获监听处理（菜单不注册 accelerator），必须恰好一次。
   await evaluate(`window.eterm.writeClipboard('find-paste-ok')`);
-  const pastedIntoFind = await evaluate(`(async () => {
-    const input = document.querySelector('[data-testid="terminal-find-input"]');
-    input.focus();
-    const result = await window.eterm.readClipboard();
-    if (!result.ok || !result.value) return '';
-    document.execCommand('insertText', false, result.value);
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    return input.value;
-  })()`);
-  if (pastedIntoFind !== 'find-paste-ok') {
-    throw new Error(`搜索框粘贴失败：${JSON.stringify(pastedIntoFind)}`);
+  await evaluate(`document.querySelector('[data-testid="terminal-find-input"]').focus()`);
+  await pressMetaKey(client, 'KeyV', 'v', 86);
+  try {
+    await waitFor(
+      () => evaluate(`document.querySelector('[data-testid="terminal-find-input"]').value === 'find-paste-ok'`),
+      3_000,
+      '搜索框 ⌘V 粘贴',
+    );
+  } catch (error) {
+    const value = await evaluate(`document.querySelector('[data-testid="terminal-find-input"]').value`);
+    throw new Error(`${error.message}；输入框实际值=${JSON.stringify(value)}`);
   }
   await evaluate(setInputScript('[data-testid="terminal-find-input"]', MARKER));
   await evaluate(`document.querySelector('[data-testid="terminal-find-next"]').click()`);

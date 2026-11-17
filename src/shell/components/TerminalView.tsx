@@ -259,8 +259,25 @@ export function TerminalView({
     };
     host.addEventListener('contextmenu', onContextMenu);
 
-    // ⌘C / ⌘V 不再在这里拦：编辑菜单已经注册了标准 accelerator，
-    // 两份处理器同时存在会把同一段内容粘贴两次。
+    // 菜单不再注册 ⌘C / ⌘V，键盘路径统一在这里处理：终端选区在 canvas 上，
+    // 浏览器默认编辑命令拿不到。Ctrl+C 不拦，仍交给终端发 SIGINT。
+    term.attachCustomKeyEventHandler((event) => {
+      if (event.type !== 'keydown' || !event.metaKey || event.altKey) return true;
+      if (event.code === 'KeyC') {
+        if (!term.hasSelection()) return true;
+        copySelection(term);
+        return false;
+      }
+      if (event.code === 'KeyV') {
+        pasteClipboard(term);
+        return false;
+      }
+      if (event.code === 'KeyA') {
+        term.selectAll();
+        return false;
+      }
+      return true;
+    });
 
     const detach = attachSession(sessionId, {
       onData: (data) => {

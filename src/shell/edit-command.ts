@@ -4,14 +4,15 @@ export type EditCommand = 'edit.copy' | 'edit.paste' | 'edit.selectAll';
 export type EditTarget = 'terminal' | 'input';
 
 /**
- * 编辑命令落到谁身上：xterm 的键盘输入由隐藏 textarea 承接，但选区在 canvas 上，
- * 复制 / 粘贴必须走终端自己的剪贴板通道；普通输入框则要按输入框处理。
+ * 编辑命令落到谁身上：xterm 的键盘输入由内部的隐藏 textarea 承接，但选区在 canvas 上，
+ * 复制 / 粘贴必须走终端自己的剪贴板通道；普通输入框则按输入框处理。
  */
 export function resolveEditTarget(activeElement: Element | null): EditTarget {
   if (!activeElement) return 'terminal';
+  // 整棵 .xterm 子树都算终端，不依赖具体的 textarea class 名。
+  if (activeElement.closest('.xterm')) return 'terminal';
   const tag = activeElement.tagName;
   if (tag !== 'INPUT' && tag !== 'TEXTAREA') return 'terminal';
-  if (activeElement.classList.contains('xterm-helper-textarea')) return 'terminal';
   return 'input';
 }
 

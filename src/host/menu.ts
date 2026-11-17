@@ -90,13 +90,13 @@ export function buildMenuTemplate(
     },
     {
       label: t('menu.edit'),
-      // 终端复制走 xterm 的 canvas 选区，role 拿不到；但 macOS 的输入框复制粘贴
-      // 又必须由菜单承载快捷键。所以注册标准 accelerator，点击后在渲染层按焦点分流：
-      // 输入框内手动读写剪贴板，其余交给终端。
+      // 不注册 ⌘C / ⌘V / ⌘A：accelerator 会与页面 keydown、系统粘贴叠在一起，
+      // 内容会被处理两次；页面里吃掉默认行为又会让 accelerator 一起失效。
+      // 键盘路径统一由渲染层处理（终端走 xterm，输入框走焦点分流），菜单只做鼠标入口。
       submenu: [
-        { label: t('common.copy'), accelerator: 'CommandOrControl+C', click: () => run('edit.copy') },
-        { label: t('common.paste'), accelerator: 'CommandOrControl+V', click: () => run('edit.paste') },
-        { label: t('common.selectAll'), accelerator: 'CommandOrControl+A', click: () => run('edit.selectAll') },
+        { label: t('common.copy'), click: () => run('edit.copy') },
+        { label: t('common.paste'), click: () => run('edit.paste') },
+        { label: t('common.selectAll'), click: () => run('edit.selectAll') },
       ],
     },
     {

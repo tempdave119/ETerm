@@ -67,13 +67,13 @@ test('menu_template_has_core_menus_and_items', () => {
   assert.equal(itemByLabel(view, '切换文件面板').accelerator, 'CommandOrControl+Shift+F');
 });
 
-test('menu_edit_items_register_standard_accelerators', () => {
+test('menu_edit_items_do_not_register_accelerators', () => {
   const template = buildMenuTemplate(resolveShortcuts({}), createActions(), 'ETerm');
   const edit = submenuOf(template, '编辑');
-  // macOS 的输入框复制粘贴必须由菜单承载快捷键；终端路径由渲染层按焦点分流。
-  assert.equal(itemByLabel(edit, '复制').accelerator, 'CommandOrControl+C');
-  assert.equal(itemByLabel(edit, '粘贴').accelerator, 'CommandOrControl+V');
-  assert.equal(itemByLabel(edit, '全选').accelerator, 'CommandOrControl+A');
+  // accelerator 会与页面 keydown / 系统粘贴叠加导致重复处理，键盘路径放在渲染层。
+  for (const label of ['复制', '粘贴', '全选']) {
+    assert.equal(itemByLabel(edit, label).accelerator, undefined, `${label} 不应注册快捷键`);
+  }
 });
 
 test('menu_accelerator_follows_user_overrides_and_unbind', () => {

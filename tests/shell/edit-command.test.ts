@@ -2,15 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveEditTarget } from '../../src/shell/edit-command.ts';
 
-function element(tagName: string, className = ''): Element {
+function element(tagName: string, className = '', inXterm = false): Element {
   return {
     tagName,
     classList: { contains: (name: string) => className.split(/\s+/).includes(name) },
+    closest: (selector: string) => (inXterm && selector === '.xterm' ? {} : null),
   } as unknown as Element;
 }
 
-test('xterm 的隐藏 textarea 按终端处理', () => {
-  assert.equal(resolveEditTarget(element('TEXTAREA', 'xterm-helper-textarea')), 'terminal');
+test('xterm 子树内统一按终端处理', () => {
+  assert.equal(resolveEditTarget(element('TEXTAREA', 'xterm-helper-textarea', true)), 'terminal');
+  assert.equal(resolveEditTarget(element('DIV', '', true)), 'terminal');
+  assert.equal(resolveEditTarget(element('TEXTAREA', 'renamed-class', true)), 'terminal');
 });
 
 test('普通输入框按输入框处理', () => {
