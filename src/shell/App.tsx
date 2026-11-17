@@ -20,6 +20,7 @@ import {
 } from '../shared/plugins.ts';
 import type { ThemeDefinition } from '../shared/theme.ts';
 import { applyUiTheme, resolveTheme, terminalThemeFor } from './theme.ts';
+import { applyEditCommandToInput, resolveEditTarget } from './edit-command.ts';
 import { countTemplateLeaves } from '../shared/layout-template.ts';
 import { mergeCommands } from '../shared/commands.ts';
 import { defaultPanelLayout, isPanelOpen, movePanel, movePanelWithinDock, panelDockOf, setDivider, setDockSize, type DockId, type PanelId, type PanelLayout } from '../shared/panels.ts';
@@ -1330,9 +1331,15 @@ export function App() {
 
   useEffect(() => {
     return window.eterm.onMenuCommand((command) => {
-      // 菜单命令与快捷键共用同一道弹层守卫。
-      if (settingsOpen || paletteOpen || forwardOpen || hostKey || form || shellDialogOpen) return;
       if (command === 'edit.copy' || command === 'edit.paste' || command === 'edit.selectAll') {
+        const active = document.activeElement;
+        // 焦点在输入框：菜单快捷键已经把系统粘贴抢走，这里按选区手动读写剪贴板。
+        if (resolveEditTarget(active) === 'input') {
+          applyEditCommandToInput(command, active as HTMLInputElement | HTMLTextAreaElement);
+          return;
+        }
+        // 弹层打开时不做终端动作：菜单快捷键不应该把内容粘到背后的终端。
+        if (settingsOpen || paletteOpen || forwardOpen || hostKey || form || shellDialogOpen) return;
         const paneId = activePaneRef.current;
         const handle = paneId ? terminalHandlesRef.current.get(paneId) : null;
         if (!handle) return;
@@ -1341,6 +1348,8 @@ export function App() {
         else handle.selectAll();
         return;
       }
+      // 菜单命令与快捷键共用同一道弹层守卫。
+      if (settingsOpen || paletteOpen || forwardOpen || hostKey || form || shellDialogOpen) return;
       runCommand(command);
     });
   }, [runCommand, settingsOpen, paletteOpen, forwardOpen, hostKey, form, shellDialogOpen]);

@@ -90,12 +90,13 @@ export function buildMenuTemplate(
     },
     {
       label: t('menu.edit'),
-      // xterm 是 canvas 渲染，role 的 DOM 复制拿不到选区；而注册 ⌘C / ⌘V 会抢走
-      // 输入框里的系统复制粘贴。所以只做菜单入口，键盘路径留给终端与浏览器默认行为。
+      // 终端复制走 xterm 的 canvas 选区，role 拿不到；但 macOS 的输入框复制粘贴
+      // 又必须由菜单承载快捷键。所以注册标准 accelerator，点击后在渲染层按焦点分流：
+      // 输入框内手动读写剪贴板，其余交给终端。
       submenu: [
-        { label: t('common.copy'), click: () => run('edit.copy') },
-        { label: t('common.paste'), click: () => run('edit.paste') },
-        { label: t('common.selectAll'), click: () => run('edit.selectAll') },
+        { label: t('common.copy'), accelerator: 'CommandOrControl+C', click: () => run('edit.copy') },
+        { label: t('common.paste'), accelerator: 'CommandOrControl+V', click: () => run('edit.paste') },
+        { label: t('common.selectAll'), accelerator: 'CommandOrControl+A', click: () => run('edit.selectAll') },
       ],
     },
     {
