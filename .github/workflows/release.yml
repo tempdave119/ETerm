@@ -2,10 +2,18 @@ name: release
 
 # 打 tag 即出包：x64 / arm64 分别交给对应架构的 runner 构建，再统一发布到一个 Release。
 # arm64 不要用 macos-latest（当前指向 macOS 26，构建失败），固定用 macos-15。
+# 也可手动触发：GitHub runner 分配失败（build 报 "not acquired by Runner"）时，
+# 在 Actions 页面选 Run workflow 填回原 tag 即可重发，publish 对已存在的 Release 会覆盖上传。
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要重发的 tag，例如 v0.9.5"
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -22,9 +30,13 @@ jobs:
           - runner: macos-15
             arch: arm64
     runs-on: ${{ matrix.runner }}
+    env:
+      RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
       - name: 检出代码
         uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
 
       - name: 安装 Node 24
         uses: actions/setup-node@v7
@@ -84,12 +96,16 @@ jobs:
 
   publish:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
+    env:
+      RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
       # gh 靠 git remote 确认目标仓库，不 checkout 会直接报 not a git repository。
       - name: 检出代码
         uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
 
       - name: 汇总构建产物
         uses: actions/download-artifact@v8
@@ -97,16 +113,22 @@ jobs:
           path: artifacts
           merge-multiple: true
 
-      - name: 创建 Release 并上传产物
+      # 幂等：Release 已存在（例如上一次只建了壳、产物上传失败）时改为覆盖上传，
+      # 重跑不再因为 gh release create 撞名而失败。
+      - name: 创建或更新 Release 并上传产物
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -o pipefail
           ls -la artifacts | tee /tmp/release.log
-          gh release create "$GITHUB_REF_NAME" \
-            --title "ETerm ${GITHUB_REF_NAME#v}" \
-            --generate-notes \
-            artifacts/*.dmg artifacts/*.dmg.blockmap 2>&1 | tee -a /tmp/release.log
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" artifacts/*.dmg artifacts/*.dmg.blockmap --clobber 2>&1 | tee -a /tmp/release.log
+          else
+            gh release create "$RELEASE_TAG" \
+              --title "ETerm ${RELEASE_TAG#v}" \
+              --generate-notes \
+              artifacts/*.dmg artifacts/*.dmg.blockmap 2>&1 | tee -a /tmp/release.log
+          fi
 
       - name: 发布失败诊断
         if: failure()
