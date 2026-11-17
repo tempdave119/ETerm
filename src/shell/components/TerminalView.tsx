@@ -14,6 +14,7 @@ import {
 import { t } from '../../shared/i18n/index.ts';
 import { attachSession } from '../session-stream.ts';
 import { registerTerminal } from '../debug-bridge.ts';
+import { GutterTracker } from '../gutter-tracker.ts';
 
 interface TerminalViewProps {
   sessionId: string;
@@ -105,10 +106,8 @@ export function TerminalView({
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [gutterRows, setGutterRows] = useState<GutterRow[]>([]);
   const [cellHeight, setCellHeight] = useState(0);
-  // 累计逻辑行（按数据流换行计数）与每行首次输出时刻；缓冲满后旧行被顶掉，
-  // 用「累计行数 - 当前缓冲行数」反推缓冲第 0 行的绝对行号，行号才能持续递增。
-  const writtenRowsRef = useRef(0);
-  const rowTimesRef = useRef(new Map<number, number>([[0, Date.now()]]));
+  // 行号与时间基准按 xterm 缓冲行维护：折行与 scrollback 封顶都不会让两者错位。
+  const trackerRef = useRef<GutterTracker | null>(null);
   const gutterFrameRef = useRef<number | null>(null);
   const rightClickRef = useRef(rightClick);
   const copySelectionRef = useRef(rightClickCopySelection);
@@ -125,6 +124,8 @@ export function TerminalView({
     if (rightClick !== 'menu') setMenu(null);
   }, [rightClick, rightClickCopySelection]);
 
+  const getTracker = (): GutterTracker => (trackerRef.current ??= new GutterTracker());
+
   const syncGutter = (): void => {
     const term = termRef.current;
     if (!term) return;
@@ -134,25 +135,30 @@ export function TerminalView({
       setGutterRows((prev) => (prev.length === 0 ? prev : []));
       return;
     }
-    const absoluteTop = Math.max(0, writtenRowsRef.current - buffer.length + 1);
+    const tracker = getTracker();
     const rows: GutterRow[] = [];
     for (let i = 0; i < term.rows; i += 1) {
       const row = buffer.viewportY + i;
       if (row >= buffer.length) break;
-      const abs = absoluteTop + row;
       const line = buffer.getLine(row);
       // 空行不显示行号与时间，只保留占位高度，保证与终端逐行对齐。
       const hasContent = Boolean(line?.translateToString(true));
+      const lineNumber = tracker.lineOf(row);
       rows.push({
-        key: abs,
-        time: !hasContent || line?.isWrapped ? null : (rowTimesRef.current.get(abs) ?? null),
-        line: hasContent ? abs + 1 : null,
+        key: lineNumber,
+        time: !hasContent || line?.isWrapped ? null : tracker.timeOf(row),
+        line: hasContent ? lineNumber : null,
       });
     }
     setGutterRows((prev) => {
       if (
         prev.length === rows.length &&
-        prev.every((item, index) => item.key === rows[index]?.key && item.time === rows[index]?.time)
+        prev.every(
+          (item, index) =>
+            item.key === rows[index]?.key &&
+            item.time === rows[index]?.time &&
+            item.line === rows[index]?.line,
+        )
       ) {
         return prev;
       }
@@ -169,28 +175,25 @@ export function TerminalView({
   };
 
   const recordRows = (data: string): void => {
+    const term = termRef.current;
+    if (!term) return;
+    const buffer = term.buffer.active;
+    // 全屏应用的行没有行号意义，也不参与时间记录。
+    if (buffer.type === 'alternate') return;
+    // 解析完成后光标所在的缓冲行：折行后的行也算进来，屏幕行与行号才能一一对应。
+    const endRow = buffer.baseY + buffer.cursorY;
     const newlines = (data.match(/\n/g) ?? []).length;
-    if (newlines === 0) return;
-    const now = Date.now();
-    const start = writtenRowsRef.current + 1;
-    writtenRowsRef.current += newlines;
-    for (let index = 0; index < newlines; index += 1) {
-      rowTimesRef.current.set(start + index, now);
-    }
-    // 时间表只服务当前滚回范围，超出后从最早的行开始丢。
-    if (rowTimesRef.current.size > 20000) {
-      for (const key of rowTimesRef.current.keys()) {
-        if (rowTimesRef.current.size <= 10000) break;
-        rowTimesRef.current.delete(key);
-      }
-    }
+    getTracker().record({
+      endRow,
+      bufferLength: buffer.length,
+      newlines,
+      atCapacity: buffer.baseY >= (term.options.scrollback ?? 1000),
+    });
     scheduleGutterSync();
   };
 
   const clearTerminal = (): void => {
     termRef.current?.clear();
-    writtenRowsRef.current = 0;
-    rowTimesRef.current = new Map([[0, Date.now()]]);
     scheduleGutterSync();
   };
 
@@ -198,6 +201,7 @@ export function TerminalView({
     const host = hostRef.current;
     if (!host) return;
 
+    trackerRef.current = new GutterTracker();
     const term = new Terminal({
       fontFamily: TERMINAL_FONT_STACKS[fontFamily],
       fontSize,
@@ -272,16 +276,15 @@ export function TerminalView({
 
     const detach = attachSession(sessionId, {
       onData: (data) => {
-        recordRows(data);
-        // 写入解析完成后再同步一次：否则最后一行（提示符）刚进缓冲区时 gutter 已经跑完，会缺行号。
-        term.write(data, () => scheduleGutterSync());
+        // 解析完成后再记录并同步：解析前缓冲行数还没到位，折行与提示符行都会算错。
+        term.write(data, () => recordRows(data));
       },
       onExit: (info) => {
         const line =
           info.reason === 'network'
             ? `\r\n\x1b[2m${t('terminal.disconnected')}\x1b[0m\r\n`
             : `\r\n\x1b[2m${t('terminal.exited', { code: info.code ?? t('terminal.unknownCode') })}\x1b[0m\r\n`;
-        term.write(line);
+        term.write(line, () => recordRows(line));
       },
     });
     const detachDebug = registerTerminal(sessionId, term);

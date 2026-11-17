@@ -61,6 +61,18 @@ function install(): void {
       }
       return out;
     },
+    viewport: (sessionId) => {
+      const terminal = terminals.get(sessionId);
+      if (!terminal) return null;
+      const buffer = terminal.buffer.active;
+      return {
+        viewportY: buffer.viewportY,
+        baseY: buffer.baseY,
+        cursorY: buffer.cursorY,
+        length: buffer.length,
+        rows: terminal.rows,
+      };
+    },
     type: (sessionId, data) => {
       const terminal = terminals.get(sessionId);
       if (!terminal) return false;

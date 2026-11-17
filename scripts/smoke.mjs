@@ -379,6 +379,53 @@ try {
     throw new Error(`时间格式不正确：${JSON.stringify(gutter.times.slice(0, 3))}`);
   }
 
+  // 折行回归：长行折成多个缓冲行后，行号与时间仍逐行对应，不能断。
+  await evaluate(`window.__etermDebug.type(${JSON.stringify(sessionId)}, "printf 'E:%0200d\\\\n' 0\\r")`);
+  await waitFor(
+    async () => String(await evaluate(`window.__etermDebug.read(${JSON.stringify(sessionId)})`)).includes('E:0000'),
+    8_000,
+    '折行输出',
+  );
+  await evaluate(`window.__etermDebug.type(${JSON.stringify(sessionId)}, "echo gutter-gap-ok\\r")`);
+  await waitFor(
+    async () =>
+      String(await evaluate(`window.__etermDebug.read(${JSON.stringify(sessionId)})`)).includes('gutter-gap-ok'),
+    8_000,
+    '折行后短行输出',
+  );
+  let gutterProbe = null;
+  try {
+    await waitFor(
+      async () => {
+        gutterProbe = await evaluate(`(() => {
+          const viewport = window.__etermDebug.viewport(${JSON.stringify(sessionId)});
+          const buffer = window.__etermDebug.lines(${JSON.stringify(sessionId)});
+          const rows = [...document.querySelectorAll('.terminal-gutter__row')];
+          const problems = [];
+          const offsets = new Set();
+          rows.forEach((row, i) => {
+            const line = buffer[viewport.viewportY + i];
+            const num = row.querySelector('.terminal-gutter__num')?.textContent ?? '';
+            const time = row.querySelector('.terminal-gutter__time')?.textContent ?? '';
+            const hasContent = Boolean(line?.text);
+            if (hasContent && !num) problems.push('row' + i + ':无行号');
+            if (hasContent && !line.wrapped && !time) problems.push('row' + i + ':无时间');
+            if (num) offsets.add(Number(num) - i);
+          });
+          if (offsets.size > 1) problems.push('行号错位:' + [...offsets].join(','));
+          return { problems, tail: buffer.slice(-3).map((line) => line.text.slice(0, 40)) };
+        })()`);
+        return gutterProbe.problems.length === 0;
+      },
+      5_000,
+      'gutter 与缓冲行对齐',
+    );
+  } catch {
+    throw new Error(
+      `折行后 gutter 断行：${gutterProbe?.problems.slice(0, 5).join(' | ')} / 末行=${JSON.stringify(gutterProbe?.tail)}`,
+    );
+  }
+
   // 终端内搜索：⌘F 打开搜索条，输入后跳转，关闭后终端仍可正常输入。
   await evaluate(
     `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', metaKey: true, bubbles: true }))`,
@@ -388,6 +435,20 @@ try {
     5_000,
     '打开终端搜索',
   );
+  // 搜索框粘贴：macOS 的 ⌘V 由编辑菜单承载，渲染层按焦点读剪贴板写入输入框。
+  await evaluate(`window.eterm.writeClipboard('find-paste-ok')`);
+  const pastedIntoFind = await evaluate(`(async () => {
+    const input = document.querySelector('[data-testid="terminal-find-input"]');
+    input.focus();
+    const result = await window.eterm.readClipboard();
+    if (!result.ok || !result.value) return '';
+    document.execCommand('insertText', false, result.value);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return input.value;
+  })()`);
+  if (pastedIntoFind !== 'find-paste-ok') {
+    throw new Error(`搜索框粘贴失败：${JSON.stringify(pastedIntoFind)}`);
+  }
   await evaluate(setInputScript('[data-testid="terminal-find-input"]', MARKER));
   await evaluate(`document.querySelector('[data-testid="terminal-find-next"]').click()`);
   await evaluate(`document.querySelector('[data-testid="terminal-find-close"]').click()`);

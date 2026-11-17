@@ -17,6 +17,14 @@ interface TerminalDebugApi {
   } | null;
   /** 逐行 dump 缓冲区文本与折行标记，排行号 / 时间映射问题用。 */
   lines(sessionId: string): { text: string; wrapped: boolean }[];
+  /** 视口与缓冲区的行坐标，用于校验 gutter 与屏幕是否逐行对齐。 */
+  viewport(sessionId: string): {
+    viewportY: number;
+    baseY: number;
+    cursorY: number;
+    length: number;
+    rows: number;
+  } | null;
   type(sessionId: string, data: string): boolean;
 }
 
