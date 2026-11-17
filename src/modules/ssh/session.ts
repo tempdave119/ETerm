@@ -3,16 +3,25 @@ import type { ExitInfo, SessionPort } from '../../core/ports.ts';
 
 const TERM = 'xterm-256color';
 
-export function openSessionPort(client: Client, cols: number, rows: number): Promise<SessionPort> {
+export function openSessionPort(
+  client: Client,
+  cols: number,
+  rows: number,
+  env?: Record<string, string>,
+): Promise<SessionPort> {
   return new Promise((resolve, reject) => {
-    client.shell({ term: TERM, cols, rows }, (error, stream) => {
-      if (error) {
-        reject(error);
+    const onOpen = (error?: Error, stream?: ClientChannel): void => {
+      if (error || !stream) {
+        reject(error ?? new Error('SSH shell 创建失败'));
         return;
       }
       // 在 shell 回调里同步装好监听，避免首屏输出在 Promise 交回前就被丢掉。
       resolve(createSessionPort(client, stream));
-    });
+    };
+    const window = { term: TERM, cols, rows };
+    // 带 locale 环境变量：不传会让远端落到 C locale，中文与宽字符在 nano / less 里全是转义。
+    if (env && Object.keys(env).length > 0) client.shell(window, { env }, onOpen);
+    else client.shell(window, onOpen);
   });
 }
 

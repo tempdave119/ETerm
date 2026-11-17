@@ -42,7 +42,7 @@ export const sshModule: CapabilityModule = {
 
           let session;
           try {
-            session = await openSessionPort(client, options.cols, options.rows);
+            session = await openSessionPort(client, options.cols, options.rows, options.env);
           } catch (error) {
             client.end();
             throw error;

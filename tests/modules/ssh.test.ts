@@ -1,5 +1,6 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import http from 'node:http';
 import net from 'node:net';
 import ssh2 from 'ssh2';
@@ -9,6 +10,7 @@ import { ProductError } from '../../src/core/errors.ts';
 import { ModuleRegistry } from '../../src/core/registry.ts';
 import { SessionService } from '../../src/core/session-service.ts';
 import { sshModule } from '../../src/modules/ssh/index.ts';
+import { openSessionPort } from '../../src/modules/ssh/session.ts';
 import { fingerprintOf } from '../../src/modules/ssh/fingerprint.ts';
 
 const { Server, utils } = ssh2;
@@ -22,6 +24,7 @@ const HOST_FINGERPRINT = fingerprintOf(parsedPublicKey.getPublicSSH());
 
 // 本地模拟服务器：只实现认证、pty、shell、exec，SFTP 明确拒绝，用来验证能力降级。
 const connections = new Set<Connection>();
+const receivedEnv: { key: string; val: string }[] = [];
 const server = new Server({ hostKeys: [hostKey.private] }, (client) => {
   connections.add(client);
   client.on('close', () => connections.delete(client));
@@ -42,6 +45,11 @@ const server = new Server({ hostKeys: [hostKey.private] }, (client) => {
 
       session.on('pty', (acceptPty) => {
         acceptPty();
+      });
+      // 客户端发 env 时不要求回复，服务端拿到的 accept 是 undefined。
+      session.on('env', (acceptEnv, _rejectEnv, info) => {
+        receivedEnv.push(info);
+        if (typeof acceptEnv === 'function') acceptEnv();
       });
       session.on('window-change', () => {
         // window-change 是通告型请求，没有 accept 回调。
@@ -323,4 +331,67 @@ test('ssh_exec_returns_stdout_and_exit_code', async () => {
   assert.equal(result.stderr, '');
   assert.equal(result.code, 0);
   handle.session.close();
+});
+
+test('ssh_open_session_port_forwards_locale_env', async () => {
+  const calls: { window: unknown; options: unknown }[] = [];
+  const fake = (): void => {};
+  const stream = Object.assign(new EventEmitter(), { write: () => true, close: fake, setWindow: fake });
+  const client = Object.assign(new EventEmitter(), {
+    shell: (window: unknown, options: unknown, cb: (error: Error | null, stream: unknown) => void) => {
+      calls.push({ window, options });
+      cb(null, stream);
+      return client;
+    },
+    end: fake,
+  });
+
+  await openSessionPort(client as never, 80, 24, { LANG: 'zh_CN.UTF-8' });
+
+  assert.deepEqual(calls, [
+    {
+      window: { term: 'xterm-256color', cols: 80, rows: 24 },
+      options: { env: { LANG: 'zh_CN.UTF-8' } },
+    },
+  ]);
+});
+
+test('ssh_open_session_port_without_env_keeps_plain_shell_request', async () => {
+  let captured: unknown = 'unset';
+  const fake = (): void => {};
+  const stream = Object.assign(new EventEmitter(), { write: () => true, close: fake, setWindow: fake });
+  const client = Object.assign(new EventEmitter(), {
+    shell: (...args: unknown[]) => {
+      // 两参重载时第二个参数就是回调，没有 options。
+      captured = args.length === 3 ? args[1] : undefined;
+      const cb = args[args.length - 1] as (error: Error | null, stream: unknown) => void;
+      cb(null, stream);
+      return client;
+    },
+    end: fake,
+  });
+
+  await openSessionPort(client as never, 80, 24);
+
+  assert.equal(captured, undefined);
+});
+
+test('ssh_session_shell_request_carries_locale_env_over_the_wire', async () => {
+  receivedEnv.length = 0;
+  const registry = createRegistry();
+  const service = new SessionService(registry, { onData: () => {}, onExit: () => {} });
+
+  const opened = await service.open({
+    protocol: 'ssh',
+    cols: 80,
+    rows: 24,
+    target: makeTarget(),
+    env: { LANG: 'zh_CN.UTF-8' },
+  });
+  try {
+    await waitFor(() => receivedEnv.some((item) => item.key === 'LANG'));
+    assert.equal(receivedEnv.find((item) => item.key === 'LANG')?.val, 'zh_CN.UTF-8');
+  } finally {
+    service.close(opened.sessionId);
+  }
 });

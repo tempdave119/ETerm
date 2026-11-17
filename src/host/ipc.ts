@@ -3,6 +3,7 @@ import { normalizeError } from '../core/errors.ts';
 import type { SessionOpenOptions } from '../core/ports.ts';
 import type { SessionService } from '../core/session-service.ts';
 import { IPC, type IpcResult, type OpenedSession } from '../shared/ipc.ts';
+import { sessionLocaleEnv } from './session-env.ts';
 import { readInteger, readRecord, readString } from './validate.ts';
 
 const SESSION_ID_MAX = 64;
@@ -53,7 +54,10 @@ function readOpenOptions(raw: unknown): SessionOpenOptions {
 export function registerSessionIpc(sessions: SessionService): () => void {
   ipcMain.handle(IPC.open, async (_event, raw): Promise<IpcResult<OpenedSession>> => {
     try {
-      return success(await sessions.open(readOpenOptions(raw)));
+      const options = readOpenOptions(raw);
+      // 渲染层传的 env 不可信，locale 变量由主进程按本机环境补齐。
+      options.env = sessionLocaleEnv();
+      return success(await sessions.open(options));
     } catch (error) {
       return failure(error);
     }

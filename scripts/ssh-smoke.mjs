@@ -179,6 +179,7 @@ function attrsOf(stats) {
 
 const hostKey = utils.generateKeyPairSync('ed25519');
 const connections = new Set();
+const receivedLocaleEnv = [];
 const server = new Server({ hostKeys: [hostKey.private] }, (connection) => {
   connections.add(connection);
   connection.on('close', () => connections.delete(connection));
@@ -223,6 +224,12 @@ const server = new Server({ hostKeys: [hostKey.private] }, (connection) => {
       });
       session.on('window-change', (_accept, _reject, info) => {
         shellProcess?.resize(info.cols, info.rows);
+      });
+      // locale 环境变量应在 shell 请求前由客户端发送；记下来供断言。
+      // 客户端发 env 时不要求回复，服务端拿到的 accept 是 undefined，直接跳过。
+      session.on('env', (acceptEnv, _rejectEnv, info) => {
+        receivedLocaleEnv.push(info);
+        if (typeof acceptEnv === 'function') acceptEnv();
       });
 
       session.on('sftp', (acceptSftp) => {
@@ -691,6 +698,14 @@ try {
     10_000,
     'SSH prompt',
   );
+
+  // 远端没有 UTF-8 locale 时，nano / less 会把中文显示成 M- 转义、CR 显示成 ^M。
+  const localeEnv = receivedLocaleEnv.filter((item) =>
+    ['LANG', 'LC_ALL', 'LC_CTYPE', 'LC_MESSAGES'].includes(item.key),
+  );
+  if (!localeEnv.some((item) => /UTF-8/i.test(String(item.val)))) {
+    throw new Error(`SSH 会话未转发 UTF-8 locale：${JSON.stringify(receivedLocaleEnv)}`);
+  }
 
   const typed = await evaluate(`window.__etermDebug.type(${JSON.stringify(sessionId)}, "echo ${MARKER}\\r")`);
   if (!typed) throw new Error('SSH 会话已关闭，无法输入');
