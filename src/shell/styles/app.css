@@ -1374,6 +1374,17 @@ button {
   color: var(--status-warning);
 }
 
+/* 连接前的「记住密码」勾选：与输入框同宽，点击整行都生效。 */
+.connect-remember {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  width: fit-content;
+  color: var(--text-secondary);
+  font-size: var(--font-aux);
+  cursor: pointer;
+}
+
 .form-error {
   margin: 0;
   color: var(--status-danger);

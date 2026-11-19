@@ -141,9 +141,7 @@ export function ConnectionForm({
     if (!Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535) {
       return setLocalError(t('connection.portInvalid'));
     }
-    if (auth === 'password' && !hasStoredPassword && !password) {
-      return setLocalError(t('connection.passwordRequired'));
-    }
+    // 密码不再必填：没存密码时，连接前会弹窗询问（见 App 的 openConnection）。
     if (auth === 'key' && !keyPath.trim()) {
       return setLocalError(t('connection.keyRequired'));
     }
@@ -325,6 +323,9 @@ export function ConnectionForm({
               ) : null}
 
               {auth === 'agent' ? <p className="form-hint">{t('connection.agentHint')}</p> : null}
+              {auth === 'password' && !hasStoredPassword ? (
+                <p className="form-hint">{t('connection.passwordOptional')}</p>
+              ) : null}
 
               <div className="form-columns">
                 <div className="form-row">

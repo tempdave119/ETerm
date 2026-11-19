@@ -211,6 +211,8 @@ export interface OpenConnectionRequest {
   connectionId: string;
   cols: number;
   rows: number;
+  /** 连接时临时输入的密码：优先于钥匙串，只在本次连接使用，不落盘。 */
+  secrets?: { password?: string };
 }
 
 export interface OpenedSession {

@@ -46,6 +46,7 @@ import { normalizeLocale, setLocale, t } from '../shared/i18n/index.ts';
 import { previewConfig } from './settings-draft.ts';
 import { panelById, panelsInDock } from './panels/registry.ts';
 import { ConnectionForm, type FormSecrets } from './components/ConnectionForm.tsx';
+import { PasswordPrompt } from './components/PasswordPrompt.tsx';
 import { CommandPalette } from './components/CommandPalette.tsx';
 import { EmptyState } from './components/EmptyState.tsx';
 import { ErrorMessage } from './components/ErrorMessage.tsx';
@@ -133,6 +134,9 @@ export function App() {
   const filesRefreshTimerRef = useRef<number | null>(null);
   // 最近一次聚焦过的输入框：用于「选中文本后焦点移走仍能复制」的回退。
   const lastEditInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  // 连接前密码询问：resolve 挂在这里，弹窗关闭时统一回填。
+  const passwordResolverRef = useRef<((value: { password: string } | null) => void) | null>(null);
+  const [passwordPrompt, setPasswordPrompt] = useState<ConnectionRecord | null>(null);
   const [config, setConfig] = useState<AppConfig | null>(null);
   // 同步保存最新配置：同一帧内连续切换排序时，后一次要基于前一次的值。
   const configRef = useRef<AppConfig | null>(null);
@@ -932,9 +936,55 @@ export function App() {
     }
   }, [addTab, loadLayout]);
 
+  const askPassword = useCallback(
+    (connection: ConnectionRecord): Promise<{ password: string } | null> =>
+      new Promise((resolve) => {
+        passwordResolverRef.current = resolve;
+        setPasswordPrompt(connection);
+      }),
+    [],
+  );
+
+  /** 密码弹窗统一出口：password 为 null 表示取消；remember 表示写入钥匙串。 */
+  const finishPasswordPrompt = useCallback(
+    async (password: string | null, remember: boolean): Promise<void> => {
+      const resolve = passwordResolverRef.current;
+      passwordResolverRef.current = null;
+      const connection = passwordPrompt;
+      setPasswordPrompt(null);
+      if (!resolve) return;
+      if (!password || !connection) {
+        resolve(null);
+        return;
+      }
+      if (remember) {
+        const stored = await window.eterm.setCredential(connection.id, 'password', password);
+        if (!stored.ok) {
+          setError(stored.error);
+          resolve(null);
+          return;
+        }
+      }
+      resolve({ password });
+    },
+    [passwordPrompt],
+  );
+
   const openConnection = useCallback(
     async (connection: ConnectionRecord): Promise<void> => {
       if (connectingRef.current) return;
+
+      // 没存密码时先问：输入的密码只用于本次连接，勾「记住」才写钥匙串。
+      let secrets: { password?: string } | undefined;
+      if (connection.auth === 'password') {
+        const stored = await window.eterm.hasCredential(connection.id, 'password');
+        if (stored.ok && !stored.value) {
+          const entered = await askPassword(connection);
+          if (!entered) return;
+          secrets = entered;
+        }
+      }
+
       connectingRef.current = connection.id;
       setConnectingId(connection.id);
       setBusy(true);
@@ -949,6 +999,7 @@ export function App() {
             connectionId: connection.id,
             cols: 80,
             rows: 24,
+            secrets,
           });
           if (!result.ok) {
             for (const leaf of leaves) void window.eterm.closeSession(leaf.sessionId);
@@ -999,7 +1050,7 @@ export function App() {
         setBusy(false);
       }
     },
-    [addTab, applyFilesDefault, loadLayout],
+    [addTab, applyFilesDefault, askPassword, loadLayout],
   );
 
   const confirmHostKey = useCallback(async (): Promise<void> => {
@@ -1764,6 +1815,14 @@ export function App() {
           error={formError}
           onCancel={() => setForm(null)}
           onSubmit={(input, secrets, connectAfter) => void submitForm(input, secrets, connectAfter)}
+        />
+      ) : null}
+
+      {passwordPrompt ? (
+        <PasswordPrompt
+          connection={passwordPrompt}
+          onCancel={() => void finishPasswordPrompt(null, false)}
+          onSubmit={(password, remember) => void finishPasswordPrompt(password, remember)}
         />
       ) : null}
 

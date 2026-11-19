@@ -24,11 +24,14 @@ export interface ResolveOptions {
   connectionId: string;
   cols: number;
   rows: number;
+  /** 渲染层临时传入的密码（用户连接时输入），优先于钥匙串。 */
+  secrets?: { password?: string };
 }
 
 /**
  * 把存储里的连接 + Keychain 里的凭据 + known_hosts 指纹组装成会话参数。
- * 渲染层只传 connectionId，永远拿不到密码与私钥。
+ * 渲染层默认只传 connectionId；仅当用户没存密码、在连接时输入时，才通过
+ * `secrets` 传一次明文，主进程用后即弃，不写日志、不落盘。
  */
 export async function resolveOpenOptions(
   options: ResolveOptions,
@@ -58,7 +61,7 @@ export async function resolveOpenOptions(
     protocol: 'ssh',
     cols: options.cols,
     rows: options.rows,
-    target: await resolveSshTarget(record, deps, [], keepalive),
+    target: await resolveSshTarget(record, deps, [], keepalive, options.secrets),
   };
 }
 
@@ -80,6 +83,8 @@ async function resolveSshTarget(
   deps: ResolverDeps,
   chain: string[] = [],
   keepalive?: KeepaliveConfig,
+  /** 只给顶层连接：用户临时输入的密码不会下传给跳板机。 */
+  secrets?: { password?: string },
 ): Promise<SshTarget> {
   if (!record.host || !record.username) {
     throw new ProductError('INTERNAL', { message: '连接配置不完整', next: '编辑连接，补全主机与用户名', detail: record.id });
@@ -132,7 +137,8 @@ async function resolveSshTarget(
 
   switch (record.auth) {
     case 'password': {
-      const password = await deps.credentials.get(record.id, 'password');
+      // 临时密码优先：用户没存密码时在连接弹窗里输入，只在本次连接使用。
+      const password = secrets?.password || (await deps.credentials.get(record.id, 'password'));
       if (!password) {
         throw new ProductError('AUTH_FAILED', {
           message: '这个连接还没有保存密码',

@@ -469,7 +469,11 @@ export const enUS: Record<MessageKey, string> = {
   'connection.hostRequired': 'Please fill in the host',
   'connection.userRequired': 'Please fill in the username',
   'connection.portInvalid': 'Port must be an integer between 1 and 65535',
-  'connection.passwordRequired': 'Please fill in the password',
+  'connection.passwordOptional':
+    'Password can be empty — you will be prompted when connecting, and it is not written to disk.',
+  'connect.passwordTitle': 'Enter login password',
+  'connect.passwordRemember': 'Remember password (save to keychain)',
+  'connect.passwordConfirm': 'Connect',
   'connection.keyRequired': 'Please choose the private key path',
   'connection.proxyHostRequired': 'Please fill in the proxy address',
   'connection.proxyPortInvalid': 'Proxy port must be an integer between 1 and 65535',
