@@ -493,6 +493,21 @@ try {
     throw new Error(`${error.message}；输入框实际值=${JSON.stringify(value)}`);
   }
   await evaluate(setInputScript('[data-testid="terminal-find-input"]', MARKER));
+  // 选中后失焦（等同于点弹窗空白处）仍要能复制：焦点没了但选区还在，
+  // 不能变成「明明选中了却复制不了」。
+  await evaluate(`(() => {
+    const input = document.querySelector('[data-testid="terminal-find-input"]');
+    input.focus();
+    input.setSelectionRange(0, input.value.length);
+    input.blur();
+    document.body.focus();
+  })()`);
+  await evaluate(`window.eterm.writeClipboard('')`);
+  await pressMetaKey(client, 'KeyC', 'c', 67);
+  const blurredCopy = await evaluate(`window.eterm.readClipboard()`);
+  if (!blurredCopy.ok || !String(blurredCopy.value).includes(MARKER)) {
+    throw new Error(`输入框失焦后 ⌘C 未写回剪贴板：${JSON.stringify(blurredCopy).slice(0, 120)}`);
+  }
   await evaluate(`document.querySelector('[data-testid="terminal-find-next"]').click()`);
   await evaluate(`document.querySelector('[data-testid="terminal-find-close"]').click()`);
   await waitFor(
@@ -500,6 +515,32 @@ try {
     5_000,
     '关闭终端搜索',
   );
+  // 普通文本选区（文件预览、只读文本）：不能依赖 Electron 默认 copy，
+  // 没有菜单 role 时它不保证把 DOM 选区写进系统剪贴板。
+  const textProbe = `text-copy-${Date.now().toString(36)}`;
+  await evaluate(`(() => {
+    // 真实用户在预览里拖选时焦点不在终端；不先 blur 的话选区与焦点会打架。
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    const node = document.createElement('p');
+    node.id = 'smoke-text-copy-probe';
+    node.textContent = ${JSON.stringify(textProbe)};
+    document.body.append(node);
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  })()`);
+  const selectionLength = await evaluate(`(window.getSelection()?.toString() ?? '').length`);
+  await evaluate(`window.eterm.writeClipboard('')`);
+  await pressMetaKey(client, 'KeyC', 'c', 67);
+  const textCopy = await evaluate(`window.eterm.readClipboard()`);
+  await evaluate(`document.getElementById('smoke-text-copy-probe')?.remove()`);
+  if (!textCopy.ok || !String(textCopy.value).includes(textProbe)) {
+    throw new Error(
+      `普通文本选区 ⌘C 未写回剪贴板（选区长度 ${selectionLength}）：${JSON.stringify(textCopy).slice(0, 120)}`,
+    );
+  }
   await evaluate(`window.__etermDebug.type(${JSON.stringify(sessionId)}, "echo find-after-close-ok\\r")`);
   await waitFor(
     async () =>

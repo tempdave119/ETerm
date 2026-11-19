@@ -84,7 +84,7 @@ function readGroupInput(raw: unknown): GroupInput {
 
 export function registerConnectionsIpc(
   store: ConnectionStore,
-  credentials: Pick<CredentialStore, 'removeAll'>,
+  credentials: Pick<CredentialStore, 'removeAll' | 'copyAll'>,
 ): () => void {
   ipcMain.handle(CONNECTIONS_IPC.list, async (): Promise<IpcResult<ConnectionsSnapshot>> => {
     try {
@@ -99,6 +99,37 @@ export function registerConnectionsIpc(
     async (_event, raw): Promise<IpcResult<ConnectionRecord>> => {
       try {
         return success(await store.saveConnection(readConnectionInput(raw)));
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+
+  ipcMain.handle(
+    CONNECTIONS_IPC.duplicate,
+    async (_event, rawId, rawName): Promise<IpcResult<ConnectionRecord>> => {
+      try {
+        const id = readString(rawId, '连接 id', ID_MAX);
+        const name = readString(rawName, '连接名称', NAME_MAX);
+        const source = await store.getConnection(id);
+        if (!source) throw new Error(`连接不存在：${id}`);
+        // 不传 id，store 会生成新 id；order / 时间戳也不带过去。
+        const copy = await store.saveConnection({
+          name,
+          protocol: source.protocol,
+          host: source.host,
+          port: source.port,
+          username: source.username,
+          auth: source.auth,
+          groupId: source.groupId,
+          keyPath: source.keyPath,
+          jumpConnectionId: source.jumpConnectionId,
+          proxy: source.proxy,
+          options: source.options,
+          note: source.note,
+        });
+        await credentials.copyAll(id, copy.id);
+        return success(copy);
       } catch (error) {
         return failure(error);
       }

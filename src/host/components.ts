@@ -61,6 +61,7 @@ async function loadOne(
     throw new Error('entry 必须位于组件目录内');
   }
 
+  // 组件入口在主进程内 require，因此拥有完整 Node 权限：上面的目录内校验是这条边界的唯一屏障，不要把它改成接受外部传入的路径。
   const requireComponent = createRequire(join(root, 'loader.cjs'));
   const loaded = requireComponent(entryPath) as { default?: CapabilityModule } | CapabilityModule;
   const module = ('default' in loaded && loaded.default ? loaded.default : loaded) as CapabilityModule;

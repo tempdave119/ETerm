@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Folder, FolderPlus, Pencil, Plus, Search, Server, Trash2 } from 'lucide-react';
+import { Copy, Folder, FolderPlus, Pencil, Plus, Search, Server, Trash2 } from 'lucide-react';
 import type { DockId } from '../../shared/panels.ts';
 import type { ConnectionRecord, GroupRecord } from '../../shared/ipc.ts';
 import { t } from '../../shared/i18n/index.ts';
@@ -18,6 +18,7 @@ interface SessionTreeProps {
   onConnect(connection: ConnectionRecord): void;
   onNew(): void;
   onEdit(connection: ConnectionRecord): void;
+  onDuplicate(connection: ConnectionRecord): void;
   onDelete(connection: ConnectionRecord): void;
   onAddGroup(name: string): void;
   onDeleteGroup(group: GroupRecord): void;
@@ -40,6 +41,7 @@ export function SessionTree({
   onConnect,
   onNew,
   onEdit,
+  onDuplicate,
   onDelete,
   onAddGroup,
   onDeleteGroup,
@@ -258,6 +260,7 @@ export function SessionTree({
                           onDrop={() => dropOn(connection.id)}
                           onConnect={onConnect}
                           onEdit={onEdit}
+                          onDuplicate={onDuplicate}
                           onDelete={onDelete}
                         />
                       ))}
@@ -283,6 +286,7 @@ export function SessionTree({
                     onDrop={() => dropOn(connection.id)}
                     onConnect={onConnect}
                     onEdit={onEdit}
+                    onDuplicate={onDuplicate}
                     onDelete={onDelete}
                   />
                 ))}
@@ -308,6 +312,7 @@ interface ConnectionRowProps {
   onDrop(): void;
   onConnect(connection: ConnectionRecord): void;
   onEdit(connection: ConnectionRecord): void;
+  onDuplicate(connection: ConnectionRecord): void;
   onDelete(connection: ConnectionRecord): void;
 }
 
@@ -324,6 +329,7 @@ function ConnectionRow({
   onDrop,
   onConnect,
   onEdit,
+  onDuplicate,
   onDelete,
 }: ConnectionRowProps) {
   return (
@@ -378,6 +384,15 @@ function ConnectionRow({
           onClick={() => onEdit(connection)}
         >
           <Pencil size={14} strokeWidth={1.5} />
+        </button>
+        <button
+          className="icon-button"
+          type="button"
+          title={t('tree.duplicateConnection')}
+          aria-label={t('tree.duplicateAria', { name: connection.name })}
+          onClick={() => onDuplicate(connection)}
+        >
+          <Copy size={14} strokeWidth={1.5} />
         </button>
         <button
           className="icon-button"

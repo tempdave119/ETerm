@@ -635,6 +635,8 @@ button {
   display: flex;
   align-items: center;
   gap: 6px;
+  /* 行内操作绝对定位：非 hover 时不能占位，否则名称与主机名会被硬挤窄。 */
+  position: relative;
   height: var(--row-height);
   margin: 0 var(--space-tight);
   padding: 0 var(--space-base) 0 var(--space-container);
@@ -696,14 +698,23 @@ button {
 }
 
 .tree-connection__actions {
+  position: absolute;
+  inset-inline-end: var(--space-base);
+  top: 50%;
+  transform: translateY(-50%);
   display: flex;
   gap: 2px;
+  padding-inline-start: var(--space-tight);
+  background: var(--bg-panel);
   opacity: 0;
+  /* 不可见时不能拦截点击，否则行本身和重命名输入框都点不到。 */
+  pointer-events: none;
 }
 
 .tree-connection:hover .tree-connection__actions,
 .tree-connection:focus-within .tree-connection__actions {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .tree-empty {

@@ -50,6 +50,7 @@ export const IPC = {
 export const CONNECTIONS_IPC = {
   list: 'connections:list',
   saveConnection: 'connections:save',
+  duplicate: 'connections:duplicate',
   deleteConnection: 'connections:delete',
   saveGroup: 'groups:save',
   deleteGroup: 'groups:delete',
@@ -229,6 +230,7 @@ export interface EtermApi {
 
   listConnections(): Promise<IpcResult<ConnectionsSnapshot>>;
   saveConnection(input: ConnectionInput): Promise<IpcResult<ConnectionRecord>>;
+  duplicateConnection(id: string, name: string): Promise<IpcResult<ConnectionRecord>>;
   deleteConnection(id: string): Promise<IpcResult<null>>;
   saveGroup(input: GroupInput): Promise<IpcResult<GroupRecord>>;
   deleteGroup(id: string): Promise<IpcResult<null>>;

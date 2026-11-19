@@ -74,6 +74,8 @@ const api: EtermApi = {
     ipcRenderer.invoke(CONNECTIONS_IPC.list) as Promise<IpcResult<ConnectionsSnapshot>>,
   saveConnection: (input: ConnectionInput) =>
     ipcRenderer.invoke(CONNECTIONS_IPC.saveConnection, input) as Promise<IpcResult<ConnectionRecord>>,
+  duplicateConnection: (id: string, name: string) =>
+    ipcRenderer.invoke(CONNECTIONS_IPC.duplicate, id, name) as Promise<IpcResult<ConnectionRecord>>,
   deleteConnection: (id: string) =>
     ipcRenderer.invoke(CONNECTIONS_IPC.deleteConnection, id) as Promise<IpcResult<null>>,
   saveGroup: (input: GroupInput) =>

@@ -31,6 +31,8 @@ import { PanelFrame } from './PanelFrame.tsx';
 
 interface FilePanelProps {
   sessionId: string;
+  /** 外部信号（上传完成）递增时重载当前目录。 */
+  refreshToken?: number;
   dock: DockId | null;
   onMove(target: DockId | null): void;
   canPanelMoveUp?: boolean;
@@ -45,7 +47,7 @@ const COLUMNS: { key: FileSortKey; titleKey: MessageKey }[] = [
   { key: 'mode', titleKey: 'files.permission' },
 ];
 
-export function FilePanel({ sessionId, dock, onMove, canPanelMoveUp, canPanelMoveDown, onPanelReorder }: FilePanelProps) {
+export function FilePanel({ sessionId, refreshToken, dock, onMove, canPanelMoveUp, canPanelMoveDown, onPanelReorder }: FilePanelProps) {
   const [path, setPath] = useState('/');
   const [entries, setEntries] = useState<FileEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -93,6 +95,12 @@ export function FilePanel({ sessionId, dock, onMove, canPanelMoveUp, canPanelMov
   useEffect(() => {
     void load('/');
   }, [load]);
+
+  // 上传完成后由宿主递增 token 触发重载；path 由 load 自己维护，不参与依赖。
+  useEffect(() => {
+    if (!refreshToken) return;
+    void load(path);
+  }, [refreshToken]);
 
   const visibleEntries = useMemo(() => {
     const filtered = showHidden ? entries : entries.filter((entry) => !entry.name.startsWith('.'));

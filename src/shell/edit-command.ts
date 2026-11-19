@@ -17,6 +17,15 @@ export function resolveEditTarget(activeElement: Element | null): EditTarget {
 }
 
 /**
+ * 输入框里是否有可复制的选区。
+ * number / email 一类输入框拿不到选区（selectionStart 为 null），统一按「没有」处理，
+ * 避免调用方先 preventDefault 再发现无内容可复制，变成「按了没反应」。
+ */
+export function hasInputSelection(input: HTMLInputElement | HTMLTextAreaElement): boolean {
+  return (input.selectionEnd ?? 0) > (input.selectionStart ?? 0);
+}
+
+/**
  * 输入框内的编辑动作：菜单注册 ⌘C / ⌘V 后系统粘贴不会再落到输入框，
  * 这里按选区手动读写剪贴板；insertText 会派发 input 事件，受控组件的状态照常同步。
  */
@@ -29,9 +38,13 @@ export function applyEditCommandToInput(
     return;
   }
   if (command === 'edit.copy') {
+    if (!hasInputSelection(input)) return;
     const start = input.selectionStart ?? 0;
     const end = input.selectionEnd ?? 0;
-    if (end > start) void window.eterm.writeClipboard(input.value.slice(start, end));
+    void window.eterm.writeClipboard(input.value.slice(start, end)).then((result) => {
+      // 静默失败会让「选中了却复制不了」变得无法诊断。
+      if (!result.ok) console.error('复制选区到剪贴板失败', result.error);
+    });
     return;
   }
   void window.eterm.readClipboard().then((result) => {

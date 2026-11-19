@@ -66,6 +66,35 @@ test('credentials_remove_and_remove_all', async () => {
   assert.equal(await store.get('conn-2', 'password'), 'c');
 });
 
+test('credentials_copy_all_duplicates_secrets_for_new_connection', async () => {
+  const { store } = await createStore();
+  await store.set('conn-1', 'password', 'pw');
+  await store.set('conn-1', 'passphrase', 'pp');
+
+  await store.copyAll('conn-1', 'conn-copy');
+
+  assert.equal(await store.get('conn-copy', 'password'), 'pw');
+  assert.equal(await store.get('conn-copy', 'passphrase'), 'pp');
+  // 原连接不受影响，复制是独立的一分。
+  assert.equal(await store.get('conn-1', 'password'), 'pw');
+  await store.removeAll('conn-copy');
+  assert.equal(await store.get('conn-1', 'password'), 'pw');
+});
+
+test('credentials_copy_all_skips_other_connections_and_same_id', async () => {
+  const { store } = await createStore();
+  await store.set('conn-1', 'password', 'one');
+  await store.set('conn-2', 'password', 'two');
+
+  await store.copyAll('conn-1', 'conn-1');
+  assert.equal(await store.get('conn-1', 'password'), 'one');
+
+  await store.copyAll('conn-1', 'conn-3');
+  assert.equal(await store.get('conn-3', 'password'), 'one');
+  // conn-2 的前缀不能被 conn-1 的复制命中。
+  assert.equal(await store.get('conn-2', 'password'), 'two');
+});
+
 test('credentials_decrypt_failure_is_reported', async () => {
   const brokenCodec: SecretCodec = {
     encrypt: async () => 'not-decryptable',

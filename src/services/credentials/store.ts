@@ -66,6 +66,21 @@ export class CredentialStore {
     return Boolean(file.entries[entryKey(connectionId, kind)]);
   }
 
+  /**
+   * 复制一个连接的全部密文到新连接。直接搬密文：不解密、不触碰钥匙串，
+   * 也避免复制动作在未授权环境里弹出授权框。
+   */
+  async copyAll(fromId: string, toId: string): Promise<void> {
+    if (fromId === toId) return;
+    await this.#file.update((file) => {
+      const prefix = `${fromId}:`;
+      for (const [key, value] of Object.entries(file.entries)) {
+        if (!key.startsWith(prefix)) continue;
+        file.entries[`${toId}:${key.slice(prefix.length)}`] = value;
+      }
+    });
+  }
+
   async remove(connectionId: string, kind: SecretKind): Promise<void> {
     const key = entryKey(connectionId, kind);
     await this.#file.update((file) => {

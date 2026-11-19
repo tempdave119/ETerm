@@ -20,7 +20,7 @@ import {
 } from '../shared/plugins.ts';
 import type { ThemeDefinition } from '../shared/theme.ts';
 import { applyUiTheme, resolveTheme, terminalThemeFor } from './theme.ts';
-import { applyEditCommandToInput, resolveEditTarget } from './edit-command.ts';
+import { applyEditCommandToInput, hasInputSelection, resolveEditTarget } from './edit-command.ts';
 import { countTemplateLeaves } from '../shared/layout-template.ts';
 import { mergeCommands } from '../shared/commands.ts';
 import { defaultPanelLayout, isPanelOpen, movePanel, movePanelWithinDock, panelDockOf, setDivider, setDockSize, type DockId, type PanelId, type PanelLayout } from '../shared/panels.ts';
@@ -128,6 +128,11 @@ export function App() {
   // 拖动分隔时用 ref 拿最新布局，避开闭包里的旧值。
   const panelLayoutRef = useRef<PanelLayout>(defaultPanelLayout());
   const [transfers, setTransfers] = useState<TransferView[]>([]);
+  // 上传完成后远端目录已经变了，用计数器通知文件面板重载；连续完成的任务合并成一次。
+  const [filesRefreshToken, setFilesRefreshToken] = useState(0);
+  const filesRefreshTimerRef = useRef<number | null>(null);
+  // 最近一次聚焦过的输入框：用于「选中文本后焦点移走仍能复制」的回退。
+  const lastEditInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const [config, setConfig] = useState<AppConfig | null>(null);
   // 同步保存最新配置：同一帧内连续切换排序时，后一次要基于前一次的值。
   const configRef = useRef<AppConfig | null>(null);
@@ -272,7 +277,7 @@ export function App() {
     void window.eterm.listTransfers().then((result) => {
       if (result.ok) setTransfers(result.value);
     });
-    return window.eterm.onTransferUpdate((task) => {
+    const off = window.eterm.onTransferUpdate((task) => {
       setTransfers((current) => {
         const index = current.findIndex((item) => item.id === task.id);
         if (index < 0) return [...current, task];
@@ -280,7 +285,21 @@ export function App() {
         next[index] = task;
         return next;
       });
+      // 只有上传会改变远端目录；下载不影响，不刷新。
+      if (task.direction === 'upload' && task.status === 'done' && filesRefreshTimerRef.current === null) {
+        filesRefreshTimerRef.current = window.setTimeout(() => {
+          filesRefreshTimerRef.current = null;
+          setFilesRefreshToken((token) => token + 1);
+        }, 300);
+      }
     });
+    return () => {
+      off();
+      if (filesRefreshTimerRef.current !== null) {
+        window.clearTimeout(filesRefreshTimerRef.current);
+        filesRefreshTimerRef.current = null;
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -1079,6 +1098,21 @@ export function App() {
     [refresh],
   );
 
+  const duplicateConnection = useCallback(
+    async (connection: ConnectionRecord): Promise<void> => {
+      const result = await window.eterm.duplicateConnection(
+        connection.id,
+        t('app.duplicateConnectionName', { name: connection.name }),
+      );
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      await refresh();
+    },
+    [refresh],
+  );
+
   const addGroup = useCallback(
     async (name: string): Promise<void> => {
       const result = await window.eterm.saveGroup({ name });
@@ -1332,18 +1366,58 @@ export function App() {
   // 输入框的编辑快捷键：菜单不注册 accelerator，浏览器默认粘贴在 Electron 里不可靠，
   // 这里在捕获阶段接管 ⌘C / ⌘V / ⌘A；终端由 xterm 自己的键盘处理，不经过这里。
   useEffect(() => {
+    // 选中文本后点了别处（或焦点落到弹窗容器），activeElement 已经不是输入框，
+    // 但选区和内容都还在；记住最后一个输入框，让 ⌘C 仍能复制，
+    // 否则会出现「明明选中了却复制不了」。
+    const onFocusIn = (event: FocusEvent): void => {
+      const target = event.target;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+        lastEditInputRef.current = target;
+      }
+    };
     const onKeyDown = (event: KeyboardEvent): void => {
       if (!event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.code !== 'KeyC' && event.code !== 'KeyV' && event.code !== 'KeyA') return;
       const active = document.activeElement;
-      if (resolveEditTarget(active) !== 'input') return;
-      event.preventDefault();
       const command =
         event.code === 'KeyC' ? 'edit.copy' : event.code === 'KeyV' ? 'edit.paste' : 'edit.selectAll';
-      applyEditCommandToInput(command, active as HTMLInputElement | HTMLTextAreaElement);
+
+      if (resolveEditTarget(active) === 'input') {
+        const input = active as HTMLInputElement | HTMLTextAreaElement;
+        // 复制时输入框没有选区：不要在这里把按键吃掉，交给下面的文本选区分支。
+        if (event.code !== 'KeyC' || hasInputSelection(input)) {
+          event.preventDefault();
+          applyEditCommandToInput(command, input);
+          return;
+        }
+      }
+
+      if (event.code !== 'KeyC') return;
+
+      // 普通文本选区（文件预览、只读文本）：显式写剪贴板。
+      // 没有菜单 role 时 Electron 不保证把 DOM 选区复制进系统剪贴板，不能靠默认行为。
+      const selected = window.getSelection()?.toString() ?? '';
+      if (selected) {
+        event.preventDefault();
+        void window.eterm.writeClipboard(selected).then((result) => {
+          if (!result.ok) console.error('复制选区到剪贴板失败', result.error);
+        });
+        return;
+      }
+
+      // 选区已随失焦丢失：回退到最后一个输入框。
+      const last = lastEditInputRef.current;
+      if (last && hasInputSelection(last)) {
+        event.preventDefault();
+        applyEditCommandToInput('edit.copy', last);
+      }
     };
+    document.addEventListener('focusin', onFocusIn);
     document.addEventListener('keydown', onKeyDown, true);
-    return () => document.removeEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
   }, []);
 
   useEffect(() => {
@@ -1353,6 +1427,22 @@ export function App() {
         // 焦点在输入框：菜单快捷键已经把系统粘贴抢走，这里按选区手动读写剪贴板。
         if (resolveEditTarget(active) === 'input') {
           applyEditCommandToInput(command, active as HTMLInputElement | HTMLTextAreaElement);
+          return;
+        }
+        // 普通文本选区（文件预览、只读文本）：点菜单也会让选区看起来「还在」，
+        // 但 Electron 不会把它写进剪贴板，这里显式接管。
+        if (command === 'edit.copy') {
+          const selected = window.getSelection()?.toString() ?? '';
+          if (selected) {
+            void window.eterm.writeClipboard(selected).then((result) => {
+              if (!result.ok) console.error('复制选区到剪贴板失败', result.error);
+            });
+            return;
+          }
+        }
+        // 点菜单会让输入框失焦：只要还留着选区，复制仍然落到那个输入框。
+        if (command === 'edit.copy' && lastEditInputRef.current && hasInputSelection(lastEditInputRef.current)) {
+          applyEditCommandToInput(command, lastEditInputRef.current);
           return;
         }
         // 弹层打开时不做终端动作：菜单快捷键不应该把内容粘到背后的终端。
@@ -1408,6 +1498,7 @@ export function App() {
             onConnect={(connection) => void openConnection(connection)}
             onNew={openNewForm}
             onEdit={(connection) => void openEditForm(connection)}
+            onDuplicate={(connection) => void duplicateConnection(connection)}
             onDelete={(connection) => void removeConnection(connection)}
             onAddGroup={(name) => void addGroup(name)}
             onDeleteGroup={(group) => void deleteGroup(group)}
@@ -1420,6 +1511,7 @@ export function App() {
         return activePane ? (
           <FilePanel
             sessionId={activePane.sessionId}
+            refreshToken={filesRefreshToken}
             dock={dock}
             onMove={(target) => movePanelTo('files', target)}
             {...panelChrome('files', dock)}

@@ -119,6 +119,12 @@ if (swapOnly) {
 
 const dataDir = join(process.cwd(), 'tmp', 'ssh-smoke', randomUUID());
 mkdirSync(dataDir, { recursive: true });
+// 分屏后每个 pane 只剩半宽；默认窗口下 zsh 的命令回显会折行，
+// 导致「split-ok 出现两次」这类逐行断言漏匹配。固定一个足够大的窗口。
+writeFileSync(
+  join(dataDir, 'window-state.json'),
+  `${JSON.stringify({ bounds: { x: 0, y: 0, width: 1600, height: 1000 }, maximized: false })}\n`,
+);
 // 可选组件：把示例串口组件放进 userData，启动时由宿主装载。
 cpSync(join(process.cwd(), 'examples', 'components', 'serial'), join(dataDir, 'components', 'serial'), {
   recursive: true,
@@ -1027,7 +1033,7 @@ try {
   const uploadLeftovers = (await readdir(remoteRoot)).filter((name) => name.endsWith('.part'));
   if (uploadLeftovers.length > 0) throw new Error(`上传后残留临时文件：${uploadLeftovers.join(', ')}`);
 
-  await evaluate(`document.querySelector('button[title="刷新"]').click()`);
+  // 上传完成后文件面板要自己重载，不能再靠手工点刷新（F-80 回归）。
   await waitFor(
     () => evaluate(`document.querySelector('[data-testid="file-row-upload.txt"]') !== null`),
     5_000,
