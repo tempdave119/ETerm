@@ -131,15 +131,15 @@ if (segments.some((s) => s === '' || s === '.' || s === '..')) return null;
 
 ## 四、四个缺口
 
-### 缺口 1：Electron fuses 未配置（最高优先，与 Tabby 同病）—— **曾在 0.9.9 修复，0.9.10 回退**
+### 缺口 1：Electron fuses 未配置（最高优先，与 Tabby 同病）—— **0.9.11 已恢复（配合 ad-hoc 签名）**
 
-> **回退原因**：`@electron/fuses` 会改写主二进制字节，而本项目 `identity: null` 跳过签名，导致 arm64 上 Electron 自带的 linker-signed 签名失效；macOS 在 Apple Silicon 强制校验签名，arm64 包启动即被 `SIGKILL (Code Signature Invalid)`。Intel 校验宽松，x64 未受影响，所以本地（x86_64）验证没暴露。
+> **经历**：0.9.9 首轮加 fuses 但保持 `identity: null`（不重签），导致 arm64 上 Electron 自带的 linker-signed 签名失效、启动即 `SIGKILL (Code Signature Invalid)`；0.9.10 紧急移除 fuses；0.9.11 改为 `identity: "-"`（ad-hoc）让 electron-builder 在 fuses 之后重签，产物 `flags=0x10002(adhoc,runtime)`、`codesign --verify` 通过。
 >
-> **重新启用前提**：先把签名改成 ad-hoc（`identity: "-"`），代价是 safeStorage 的 Keychain 绑定变化、已存凭据可能读不出。在那之前，fuses 的收益（防本地已失陷场景）不抵这个风险。
+> **代价**：electron-builder 自动补 `com.apple.security.cs.disable-library-validation`（无 Team ID 时加载 Electron Framework 的必需条件），库验证因此关闭；但 `allow-dyld-environment-variables` 未开，`DYLD_INSERT_LIBRARIES` 与 `DYLD_LIBRARY_PATH` 两条注入路径仍不通，风险低于 Tabby CVE-2024-55950（两条都开）。
 >
-> 生产 CSP 保留：它只改 HTML 与渲染层，不触碰二进制。
+> **凭据影响**：Keychain 条目名未变，但 ACL 记录的签名身份从「无」变为「ad-hoc」，首次读取可能弹一次授权。
 
-`package.json` 的 `build` 段里 **没有 `electronFuses`**，`scripts/` 里也没有 `flipFuses` 调用。含义：
+`package.json` 的 `build` 段自 0.9.11 起有 `electronFuses`（四项），且 `mac.identity` 为 `"-"`。含义：
 
 | 默认开启的 fuse | 后果 |
 | --- | --- |
@@ -237,7 +237,7 @@ frame-src eterm-plugin:;
 
 | 改动 | 文件 | 验证 |
 | --- | --- | --- |
-| `electronFuses` 四项 | `package.json` | **已于 0.9.10 回退**：0.9.9 时 `npm run dist` 日志出现 `executing @electron/fuses`、`npx @electron/fuses read` 四项按预期，但 arm64 包因签名失效无法启动 |
+| `electronFuses` 四项 | `package.json` | **0.9.11 已恢复**：与 `identity: "-"` 配套后，x64 / arm64 产物均 `flags=0x10002(adhoc,runtime)`、`Signature=adhoc`，arm64 `codesign --verify` 返回 `valid on disk`；x64 打包版实际启动并跑通复制探针 |
 | 生产 CSP（build 阶段注入 meta） | `vite.config.ts` | `dist/renderer/index.html` 含 CSP meta；打包版 CDP 实测 CSP violations **0**，页面与 xterm 正常渲染 |
 | CSP 下插件面板可加载 | — | 启用 s3-browser 后注入 `eterm-plugin://` iframe，**无 `Refused to frame` 报错**，`frame-src eterm-plugin:` 生效 |
 | 组件边界注释 | `src/host/components.ts` | `npm run typecheck` + 354 项单测通过 |
