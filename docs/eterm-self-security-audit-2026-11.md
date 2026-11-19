@@ -131,7 +131,13 @@ if (segments.some((s) => s === '' || s === '.' || s === '..')) return null;
 
 ## 四、四个缺口
 
-### 缺口 1：Electron fuses 未配置（最高优先，与 Tabby 同病）—— **已修复（F-79）**
+### 缺口 1：Electron fuses 未配置（最高优先，与 Tabby 同病）—— **曾在 0.9.9 修复，0.9.10 回退**
+
+> **回退原因**：`@electron/fuses` 会改写主二进制字节，而本项目 `identity: null` 跳过签名，导致 arm64 上 Electron 自带的 linker-signed 签名失效；macOS 在 Apple Silicon 强制校验签名，arm64 包启动即被 `SIGKILL (Code Signature Invalid)`。Intel 校验宽松，x64 未受影响，所以本地（x86_64）验证没暴露。
+>
+> **重新启用前提**：先把签名改成 ad-hoc（`identity: "-"`），代价是 safeStorage 的 Keychain 绑定变化、已存凭据可能读不出。在那之前，fuses 的收益（防本地已失陷场景）不抵这个风险。
+>
+> 生产 CSP 保留：它只改 HTML 与渲染层，不触碰二进制。
 
 `package.json` 的 `build` 段里 **没有 `electronFuses`**，`scripts/` 里也没有 `flipFuses` 调用。含义：
 
@@ -231,7 +237,7 @@ frame-src eterm-plugin:;
 
 | 改动 | 文件 | 验证 |
 | --- | --- | --- |
-| `electronFuses` 四项 | `package.json` | `npm run dist` 日志出现 `executing @electron/fuses`；`npx @electron/fuses read` 读回：RunAsNode / NodeOptions / NodeCliInspect 均 Disabled，OnlyLoadAppFromAsar Enabled |
+| `electronFuses` 四项 | `package.json` | **已于 0.9.10 回退**：0.9.9 时 `npm run dist` 日志出现 `executing @electron/fuses`、`npx @electron/fuses read` 四项按预期，但 arm64 包因签名失效无法启动 |
 | 生产 CSP（build 阶段注入 meta） | `vite.config.ts` | `dist/renderer/index.html` 含 CSP meta；打包版 CDP 实测 CSP violations **0**，页面与 xterm 正常渲染 |
 | CSP 下插件面板可加载 | — | 启用 s3-browser 后注入 `eterm-plugin://` iframe，**无 `Refused to frame` 报错**，`frame-src eterm-plugin:` 生效 |
 | 组件边界注释 | `src/host/components.ts` | `npm run typecheck` + 354 项单测通过 |
