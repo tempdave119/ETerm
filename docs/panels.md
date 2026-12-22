@@ -20,8 +20,8 @@ description: "可停靠面板的数据结构、组件职责、交互约定与扩
   "version": 1,
   "splits": { "local": { "type": "leaf" } },
   "panels": {
-    "docks": { "left": ["sessions"], "right": ["files", "monitor"], "bottom": ["transfers"] },
-    "dividers": { "left": [], "right": [0.4], "bottom": [] },
+    "docks": { "left": ["sessions", "monitor"], "right": [], "bottom": [] },
+    "dividers": { "left": [0.45], "right": [], "bottom": [] },
     "sizes": { "left": 220, "right": 300, "bottom": 160 }
   }
 }
@@ -31,7 +31,7 @@ description: "可停靠面板的数据结构、组件职责、交互约定与扩
 - `dividers[dock]` 是累计比例（0.15–0.85，相邻至少 0.1），长度 = 面板数 − 1；渲染时按相邻差值换算 flexGrow。
 - `sizes.left` / `sizes.right` / `sizes.bottom` 是停靠区尺寸（px）；解析时分别夹在 220–360 / 260–450 / 120–360，缺字段回落默认值。
 - 同一面板只能出现在一个区；未知 id、弹层面板、重复 id 在解析时丢弃。
-- 示例里的 `monitor` 是用户后开的系统资源面板；出厂默认右栏只有 `files`（`defaultPanelLayout`），`monitor` 默认关闭。
+- 出厂默认（`defaultPanelLayout`）：左栏上下两块「会话 + 系统资源」（分隔 0.45），右栏与底栏收起；文件面板与传输队列按需从标签栏按钮 / 面板菜单打开。
 - 旧格式 `{ files: boolean, monitor: boolean }` 自动迁移：`files` 进右栏，`monitor` 追加到右栏，其余用默认布局。
 
 ## 组件职责
@@ -55,7 +55,7 @@ description: "可停靠面板的数据结构、组件职责、交互约定与扩
 - 停靠区边界可拖：左 220–360px、右 260–450px、底 120–360px；左右栏同时保证工作区至少 320px；拖动中每帧最多提交一次尺寸，松手落盘。
 - 拖拽条支持方向键微调（每次 10px），左右栏用左右键、底栏用上下键；窗口变窄时自动把左右栏超界宽度收回来。
 - 关闭面板 = 从 `docks` 移除；重新打开时回到 `defaultDock`。
-- 面板常驻：显隐只看布局。`config.files.openByDefault` 只表示连接时自动展开文件面板，不强制关闭用户手动打开的面板。
+- 面板常驻：显隐只看布局。`config.files.openByDefault` 默认 `false`；只有手动开启（连接时默认展开文件面板）后，打开连接 / 分屏时才会把文件面板加回右栏，不强制关闭用户手动打开的面板。
 - 传输队列空态三段式：说明 + 「打开文件面板」动作 + 提示；只在无任务时出现。
 
 ## 新增一个可停靠面板
@@ -75,4 +75,4 @@ description: "可停靠面板的数据结构、组件职责、交互约定与扩
 ## 验证
 
 - 单测：`npm test`。`tests/shell/panels.test.ts` 覆盖默认布局、旧格式迁移、去重、移动、关闭、分隔夹取、尺寸夹取。
-- 冒烟：`npm run smoke` 覆盖右侧双面板、拖动分隔落盘、左右栏 / 底栏拖到上下限并落盘、重载后比例恢复、齿轮与设置双入口换区、全关面板后工作区撑满。
+- 冒烟：`npm run smoke` 覆盖面板停靠、拖动分隔落盘、三侧尺寸拖到上下限并落盘、重载后比例恢复、齿轮与设置双入口换区、全关面板后工作区撑满（默认布局改为左栏双面板后，冒烟中假定「右栏双面板」的段落需要按新默认同步调整）。

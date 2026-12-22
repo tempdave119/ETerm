@@ -107,7 +107,7 @@ export function defaultConfig(): AppConfig {
     ssh: { keepaliveInterval: 30, keepaliveCountMax: 3 },
     transfer: { concurrency: 1 },
     ui: { density: 'comfortable', theme: 'system', language: 'system', monitorProcessSort: 'memory', onboarded: false },
-    files: { openByDefault: true },
+    files: { openByDefault: false },
     plugins: { enabled: false },
     shortcuts: { overrides: {} },
   };

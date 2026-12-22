@@ -33,10 +33,10 @@ test('panels_registry_covers_six_unique_panels', () => {
 
 test('panels_default_layout_matches_expected_docks', () => {
   const layout = defaultPanelLayout();
-  assert.deepEqual(layout.docks.left, ['sessions']);
-  assert.deepEqual(layout.docks.right, ['files']);
-  assert.deepEqual(layout.docks.bottom, ['transfers']);
-  assert.deepEqual(layout.dividers, { left: [], right: [], bottom: [] });
+  assert.deepEqual(layout.docks.left, ['sessions', 'monitor']);
+  assert.deepEqual(layout.docks.right, []);
+  assert.deepEqual(layout.docks.bottom, []);
+  assert.deepEqual(layout.dividers, { left: [0.45], right: [], bottom: [] });
 });
 
 test('panels_in_dock_follows_user_layout_order', () => {
@@ -45,7 +45,7 @@ test('panels_in_dock_follows_user_layout_order', () => {
   layout.dividers.right = [0.4];
 
   assert.deepEqual(panelsInDock(layout, 'right').map((panel) => panel.id), ['monitor', 'files']);
-  assert.deepEqual(panelsInDock(layout, 'left').map((panel) => panel.id), ['sessions']);
+  assert.deepEqual(panelsInDock(layout, 'left').map((panel) => panel.id), ['sessions', 'monitor']);
 });
 
 test('panels_parse_migrates_legacy_boolean_state', () => {
@@ -114,20 +114,20 @@ test('panels_set_dock_size_clamps_and_preserves_rest', () => {
 
 test('panels_move_between_docks', () => {
   const layout = defaultPanelLayout();
-  const moved = movePanel(layout, 'monitor', 'left');
+  const moved = movePanel(layout, 'files', 'left');
 
-  assert.deepEqual(moved.docks.left, ['sessions', 'monitor']);
-  assert.deepEqual(moved.docks.right, ['files']);
-  assert.equal(panelDockOf(moved, 'monitor'), 'left');
-  assert.equal(isPanelOpen(moved, 'monitor'), true);
+  assert.deepEqual(moved.docks.left, ['sessions', 'monitor', 'files']);
+  assert.deepEqual(moved.docks.right, []);
+  assert.equal(panelDockOf(moved, 'files'), 'left');
+  assert.equal(isPanelOpen(moved, 'files'), true);
 });
 
 test('panels_remove_closes_panel', () => {
   const layout = defaultPanelLayout();
-  const closed = removePanel(layout, 'files');
+  const closed = removePanel(layout, 'monitor');
 
-  assert.deepEqual(closed.docks.right, []);
-  assert.equal(isPanelOpen(closed, 'files'), false);
+  assert.deepEqual(closed.docks.left, ['sessions']);
+  assert.equal(isPanelOpen(closed, 'monitor'), false);
   // 关闭不存在的面板原样返回，不影响其他区。
   assert.deepEqual(removePanel(closed, 'monitor'), closed);
 });
@@ -144,7 +144,10 @@ test('panels_set_divider_clamps_between_neighbors', () => {
   assert.ok((tooLow.dividers.right[1] ?? 0) >= 0.5);
 
   // 单面板没有分隔可改。
-  assert.deepEqual(setDivider(defaultPanelLayout(), 'left', 0, 0.5).dividers.left, []);
+  const single = defaultPanelLayout();
+  single.docks.right = ['files'];
+  single.dividers.right = [];
+  assert.deepEqual(setDivider(single, 'right', 0, 0.5).dividers.right, []);
 });
 
 test('panels_move_within_dock_keeps_panel_ratios', () => {
@@ -192,12 +195,13 @@ test('panels_move_within_dock_is_noop_at_boundaries', () => {
   assert.equal(movePanelWithinDock(layout, 'right', 'sessions', 1), layout);
 
   const single = defaultPanelLayout();
+  single.docks.right = ['files'];
   assert.equal(movePanelWithinDock(single, 'right', 'files', 1), single);
 });
 
 test('panels_dockable_ids_cover_four_panels', () => {
   assert.deepEqual([...DOCKABLE_PANEL_IDS], ['sessions', 'files', 'monitor', 'transfers']);
-  assert.equal(panelById('monitor')?.defaultDock, 'right');
+  assert.equal(panelById('monitor')?.defaultDock, 'left');
 });
 
 test('panels_parse_keeps_plugin_panel_ids', () => {

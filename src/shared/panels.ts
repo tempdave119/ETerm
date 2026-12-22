@@ -42,10 +42,14 @@ export const DOCK_SIZE_LIMITS = {
 
 const DEFAULT_DOCK_SIZES = { left: 220, right: 300, bottom: 160 } as const;
 
+/**
+ * 出厂默认布局：左侧上下两块（会话 + 系统资源），右栏与底栏收起。
+ * 文件面板与传输队列按需从标签栏按钮或面板菜单打开。
+ */
 export function defaultPanelLayout(): PanelLayout {
   return {
-    docks: { left: ['sessions'], right: ['files'], bottom: ['transfers'] },
-    dividers: { left: [], right: [], bottom: [] },
+    docks: { left: ['sessions', 'monitor'], right: [], bottom: [] },
+    dividers: { left: [0.45], right: [], bottom: [] },
     sizes: { ...DEFAULT_DOCK_SIZES },
   };
 }

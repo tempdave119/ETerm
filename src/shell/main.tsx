@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '@xterm/xterm/css/xterm.css';
 import './styles/tokens.css';
 import './styles/app.css';
+import './styles/workbench.css';
 import { App } from './App.tsx';
 import { startSessionStream } from './session-stream.ts';
 

@@ -15,6 +15,7 @@ import { t } from '../../shared/i18n/index.ts';
 import { attachSession } from '../session-stream.ts';
 import { registerTerminal } from '../debug-bridge.ts';
 import { GutterTracker } from '../gutter-tracker.ts';
+import { resizeTerminal } from '../terminal-resize.ts';
 
 interface TerminalViewProps {
   sessionId: string;
@@ -126,6 +127,16 @@ export function TerminalView({
 
   const getTracker = (): GutterTracker => (trackerRef.current ??= new GutterTracker());
 
+  // 不用 FitAddon.fit()：它直接调 term.resize 会触发行重排，列宽变化时 zsh 重画提示符会错位。
+  const fitTerminal = (): void => {
+    const term = termRef.current;
+    const fit = fitRef.current;
+    if (!term || !fit) return;
+    const dimensions = fit.proposeDimensions();
+    if (!dimensions || !Number.isFinite(dimensions.cols) || !Number.isFinite(dimensions.rows)) return;
+    resizeTerminal(term, dimensions.cols, dimensions.rows);
+  };
+
   const syncGutter = (): void => {
     const term = termRef.current;
     if (!term) return;
@@ -142,7 +153,8 @@ export function TerminalView({
       if (row >= buffer.length) break;
       const line = buffer.getLine(row);
       // 空行不显示行号与时间，只保留占位高度，保证与终端逐行对齐。
-      const hasContent = Boolean(line?.translateToString(true));
+      // 列宽变化不再重排缓冲行，缩窄后行尾可能留着屏幕外的旧内容，只按可见列判断。
+      const hasContent = Boolean(line?.translateToString(true, 0, term.cols));
       const lineNumber = tracker.lineOf(row);
       rows.push({
         key: lineNumber,
@@ -228,7 +240,7 @@ export function TerminalView({
     term.loadAddon(new Unicode11Addon());
     term.unicode.activeVersion = '11';
     term.open(host);
-    fit.fit();
+    fitTerminal();
     setCellHeight(measureCellHeight(term));
     scheduleGutterSync();
 
@@ -300,7 +312,7 @@ export function TerminalView({
 
     const observer = new ResizeObserver(() => {
       if (!host.isConnected || host.clientWidth === 0 || host.clientHeight === 0) return;
-      fit.fit();
+      fitTerminal();
       setCellHeight(measureCellHeight(term));
       scheduleGutterSync();
       void window.eterm.resizeSession(sessionId, term.cols, term.rows);
@@ -337,7 +349,7 @@ export function TerminalView({
       const term = termRef.current;
       const fit = fitRef.current;
       if (!term || !fit) return;
-      fit.fit();
+      fitTerminal();
       setCellHeight(measureCellHeight(term));
       scheduleGutterSync();
       void window.eterm.resizeSession(sessionId, term.cols, term.rows);
@@ -350,19 +362,18 @@ export function TerminalView({
     // 外观来自配置：改完立即作用到已开着的终端，再补一次尺寸同步。
     // scrollback 是构造期选项，不在 applyOptions 范围内，只有新终端会拿到新值。
     const term = termRef.current;
-    const fit = fitRef.current;
-    if (!term || !fit) return;
+    if (!term) return;
     term.options.fontSize = fontSize;
     term.options.fontFamily = TERMINAL_FONT_STACKS[fontFamily];
     term.options.lineHeight = lineHeight;
     term.options.cursorStyle = cursorStyle;
     term.options.cursorBlink = cursorBlink;
-    fit.fit();
+    fitTerminal();
     void window.eterm.resizeSession(sessionId, term.cols, term.rows);
     // 行高变更后 xterm 在下一帧才重算 cell 尺寸，紧接的 fit 会拿到旧值；补一帧再算。
     const frame = requestAnimationFrame(() => {
       if (!termRef.current || !fitRef.current) return;
-      fitRef.current.fit();
+      fitTerminal();
       setCellHeight(measureCellHeight(termRef.current));
       scheduleGutterSync();
       void window.eterm.resizeSession(sessionId, termRef.current.cols, termRef.current.rows);

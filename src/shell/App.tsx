@@ -842,7 +842,7 @@ export function App() {
    * 不会强制关闭用户手动打开的面板（显隐以布局为准）。
    */
   const applyFilesDefault = useCallback((): void => {
-    if (!(config?.files.openByDefault ?? true)) return;
+    if (!(config?.files.openByDefault ?? false)) return;
     const current = panelLayoutRef.current;
     if (!panelDockOf(current, 'files')) applyPanelLayout(movePanel(current, 'files', 'right'), true);
   }, [applyPanelLayout, config?.files.openByDefault]);

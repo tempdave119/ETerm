@@ -752,7 +752,7 @@ try {
   await waitFor(
     () =>
       evaluate(
-        `document.documentElement.dataset.theme === 'light' && getComputedStyle(document.body).backgroundColor === 'rgb(245, 246, 248)'`,
+        `document.documentElement.dataset.theme === 'light' && getComputedStyle(document.body).backgroundColor === 'rgb(238, 242, 246)'`,
       ),
     5_000,
     '主题草稿预览',

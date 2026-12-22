@@ -20,9 +20,9 @@ export interface PanelDefinition {
 
 export const PANELS: readonly PanelDefinition[] = [
   { id: 'sessions', titleKey: 'panel.sessions', defaultDock: 'left', defaultOpen: true },
-  { id: 'files', titleKey: 'panel.files', defaultDock: 'right', defaultOpen: true },
-  { id: 'monitor', titleKey: 'panel.monitor', defaultDock: 'right', defaultOpen: false },
-  { id: 'transfers', titleKey: 'panel.transfers', defaultDock: 'bottom', defaultOpen: true },
+  { id: 'files', titleKey: 'panel.files', defaultDock: 'right', defaultOpen: false },
+  { id: 'monitor', titleKey: 'panel.monitor', defaultDock: 'left', defaultOpen: true },
+  { id: 'transfers', titleKey: 'panel.transfers', defaultDock: 'bottom', defaultOpen: false },
   { id: 'settings', titleKey: 'panel.settings', defaultDock: 'overlay', defaultOpen: false },
   { id: 'commands', titleKey: 'panel.palette', defaultDock: 'overlay', defaultOpen: false },
 ];

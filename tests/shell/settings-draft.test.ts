@@ -51,7 +51,7 @@ test('settings_preview_only_applies_appearance_fields', () => {
   // 行为类字段在保存前保持已保存值。
   assert.equal(preview.ssh.keepaliveInterval, 30);
   assert.equal(preview.transfer.concurrency, 1);
-  assert.equal(preview.files.openByDefault, true);
+  assert.equal(preview.files.openByDefault, false);
   assert.deepEqual(preview.shortcuts.overrides, {});
   // 已保存值不被修改。
   assert.equal(saved.terminal.fontSize, 13);

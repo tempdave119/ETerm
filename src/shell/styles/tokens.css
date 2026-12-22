@@ -1,40 +1,44 @@
 :root {
   color-scheme: dark;
 
-  /* 背景三层必须有明显差值，否则面板与画布糊在一起 */
-  --bg-canvas: #16181c;
-  --bg-panel: #1c1f24;
-  --bg-overlay: #23272e;
+  /* 深色主题「墨蓝图纸」：冷调深蓝黑底 + 冰蓝强调，不是纯黑配荧光 */
+  --bg-canvas: #0b1118;
+  --bg-panel: #101923;
+  --bg-overlay: #152231;
 
-  --text-primary: #e6e8eb;
-  --text-secondary: #a6adb8;
-  --text-tertiary: #737b86;
-  --text-disabled: #4d545d;
+  --text-primary: #e8f0f8;
+  --text-secondary: #9db0c3;
+  --text-tertiary: #6d8296;
+  --text-disabled: #45586b;
 
-  --border-subtle: #2a2f37;
-  --border-strong: #3a4352;
+  --border-subtle: #1c2b3a;
+  --border-strong: #2d445b;
 
-  --status-success: #9ece6a;
-  --status-warning: #e0af68;
-  --status-danger: #f7768e;
-  --status-info: #7aa2f7;
+  --status-success: #58c9a0;
+  --status-warning: #e6b45f;
+  --status-danger: #ff7d91;
+  --status-info: #6fa8ff;
 
   /* 交互遮罩与主按钮按主题成对出现 */
-  --hover-subtle: rgba(255, 255, 255, 0.04);
-  --hover-overlay: rgba(255, 255, 255, 0.06);
-  --active-overlay: rgba(255, 255, 255, 0.1);
-  --backdrop: rgba(0, 0, 0, 0.45);
-  --shadow-overlay: 0 16px 48px rgba(0, 0, 0, 0.45);
-  --primary-bg: #e6e8eb;
-  --primary-text: #101318;
-  --primary-hover: #d5d9de;
-  --primary-active: #c2c7cd;
+  --hover-subtle: rgba(150, 195, 255, 0.05);
+  --hover-overlay: rgba(150, 195, 255, 0.09);
+  --active-overlay: rgba(111, 168, 255, 0.16);
+  --backdrop: rgba(3, 7, 13, 0.62);
+  --shadow-overlay: 0 24px 64px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --primary-bg: #e8f0f8;
+  --primary-text: #0b1520;
+  --primary-hover: #ffffff;
+  --primary-active: #c7d6e6;
 
-  /* 字号只有四档：辅助 / 主体 / 区块标题 / 终端 */
+  /* 字号：辅助 / 主体 / 区块标题 / 空态与弹层标题 */
   --font-aux: 12px;
   --font-body: 13px;
   --font-section: 16px;
-  --font-mono: "SF Mono", Menlo, Monaco, "Courier New", monospace;
+  --font-display: 28px;
+  --font-mono: "SF Mono", ui-monospace, Menlo, Monaco, "Courier New", monospace;
+  --font-ui: -apple-system, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+  /* 只给空态与弹层标题：New York / 宋体，给工具一点「手册」气质 */
+  --font-serif: "New York", "Iowan Old Style", "Songti SC", "STSong", serif;
 
   /* 间距只有五档，全部是 4 的倍数 */
   --space-tight: 4px;
@@ -43,43 +47,44 @@
   --space-block: 16px;
   --space-section: 24px;
 
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
+  --radius-sm: 5px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
 
-  --row-height: 28px;
-  --control-height: 32px;
-  --panel-header-height: 32px;
+  --row-height: 30px;
+  --control-height: 30px;
+  --panel-header-height: 34px;
 }
 
 /* 浅色主题只覆盖颜色；字号 / 间距 / 圆角 / 尺寸保持不变 */
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --bg-canvas: #f5f6f8;
-  --bg-panel: #ffffff;
+  /* 浅色主题「冷调图纸」：雾蓝灰画布 + 纸白面板 + 钴蓝强调 */
+  --bg-canvas: #eef2f6;
+  --bg-panel: #f9fbfd;
   --bg-overlay: #ffffff;
 
-  --text-primary: #1c1f24;
-  --text-secondary: #4d545d;
-  --text-tertiary: #737b86;
-  --text-disabled: #a6adb8;
+  --text-primary: #101d2c;
+  --text-secondary: #42566a;
+  --text-tertiary: #75879a;
+  --text-disabled: #a9b7c5;
 
-  --border-subtle: #e3e6ea;
-  --border-strong: #c9cfd7;
+  --border-subtle: #dce4ed;
+  --border-strong: #b8c6d5;
 
-  --status-success: #3f7d20;
-  --status-warning: #9a6700;
-  --status-danger: #c93c52;
-  --status-info: #2b6cb0;
+  --status-success: #0c7a5e;
+  --status-warning: #a66a08;
+  --status-danger: #bf3548;
+  --status-info: #1b5fd1;
 
-  --hover-subtle: rgba(0, 0, 0, 0.04);
-  --hover-overlay: rgba(0, 0, 0, 0.06);
-  --active-overlay: rgba(0, 0, 0, 0.1);
-  --backdrop: rgba(15, 23, 42, 0.25);
-  --shadow-overlay: 0 16px 48px rgba(15, 23, 42, 0.18);
-  --primary-bg: #1c1f24;
-  --primary-text: #ffffff;
-  --primary-hover: #2a2f37;
-  --primary-active: #3a4352;
+  --hover-subtle: rgba(18, 45, 80, 0.04);
+  --hover-overlay: rgba(18, 45, 80, 0.065);
+  --active-overlay: rgba(27, 95, 209, 0.11);
+  --backdrop: rgba(10, 22, 38, 0.3);
+  --shadow-overlay: 0 24px 60px rgba(10, 22, 38, 0.2), 0 2px 8px rgba(10, 22, 38, 0.08);
+  --primary-bg: #122b4a;
+  --primary-text: #f7fbff;
+  --primary-hover: #1b3c63;
+  --primary-active: #0b1d33;
 }

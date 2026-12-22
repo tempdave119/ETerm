@@ -31,6 +31,8 @@ test('layouts_panels_persist_without_touching_splits', async () => {
   const { dir, store } = await createStore();
   await store.save('conn-1', splitTemplate);
   const layout = defaultPanelLayout();
+  layout.docks.left = ['sessions'];
+  layout.dividers.left = [];
   layout.docks.right = ['files', 'monitor'];
   layout.dividers.right = [0.5];
   await store.savePanels(layout);
