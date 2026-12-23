@@ -237,7 +237,7 @@ async function createWindow(): Promise<void> {
     minHeight: MIN_WINDOW_SIZE.height,
     show: false,
     title: 'ETerm',
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0b1118' : '#eef2f6',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#ffffff',
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 16, y: 14 },
     webPreferences: {

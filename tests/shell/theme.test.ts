@@ -41,5 +41,5 @@ test('theme_resolve_missing_external_falls_back_to_system', () => {
 test('theme_terminal_palette_merges_external_over_base', () => {
   const palette = terminalThemeFor('dark', nord);
   assert.equal(palette.background, '#101820');
-  assert.equal(palette.foreground, '#e8f0f8', '未覆盖的终端颜色应保留内置兜底');
+  assert.equal(palette.foreground, '#f5f5f7', '未覆盖的终端颜色应保留内置兜底');
 });
