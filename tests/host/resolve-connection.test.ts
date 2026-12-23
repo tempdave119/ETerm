@@ -102,6 +102,63 @@ test('resolve_missing_password_is_reported', async () => {
   );
 });
 
+test('resolve_unreadable_password_maps_to_retryable_auth_failed', async () => {
+  const store = await createStore();
+  const connection = await store.saveConnection({
+    name: 'web',
+    protocol: 'ssh',
+    host: '10.0.0.1',
+    username: 'root',
+  });
+
+  await assert.rejects(
+    resolveOpenOptions(
+      { connectionId: connection.id, cols: 80, rows: 24 },
+      makeDeps({
+        connections: store,
+        credentials: {
+          get: async () => {
+            throw new Error('凭据解密失败：keychain denied');
+          },
+        },
+      }),
+    ),
+    (error: unknown) =>
+      error instanceof ProductError &&
+      error.code === 'AUTH_FAILED' &&
+      error.reason === 'credential_unreadable' &&
+      error.message === '已保存的密码无法读取' &&
+      (error.detail ?? '').includes('凭据解密失败'),
+  );
+});
+
+test('resolve_temporary_password_skips_unreadable_stored_credential', async () => {
+  const store = await createStore();
+  const connection = await store.saveConnection({
+    name: 'web',
+    protocol: 'ssh',
+    host: '10.0.0.1',
+    username: 'root',
+  });
+  let reads = 0;
+
+  const options = await resolveOpenOptions(
+    { connectionId: connection.id, cols: 80, rows: 24, secrets: { password: 'typed' } },
+    makeDeps({
+      connections: store,
+      credentials: {
+        get: async () => {
+          reads += 1;
+          throw new Error('should not read stored credential');
+        },
+      },
+    }),
+  );
+
+  assert.equal(reads, 0);
+  assert.equal((options.target as SshTarget).password, 'typed');
+});
+
 test('resolve_key_connection_reads_key_and_passphrase', async () => {
   const store = await createStore();
   const connection = await store.saveConnection({

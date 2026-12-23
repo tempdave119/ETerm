@@ -945,7 +945,7 @@ export function App() {
     [],
   );
 
-  /** 密码弹窗统一出口：password 为 null 表示取消；remember 表示写入钥匙串。 */
+  /** 密码弹窗统一出口：password 为 null 表示取消；remember 表示写入本机密钥。 */
   const finishPasswordPrompt = useCallback(
     async (password: string | null, remember: boolean): Promise<void> => {
       const resolve = passwordResolverRef.current;
@@ -974,7 +974,7 @@ export function App() {
     async (connection: ConnectionRecord): Promise<void> => {
       if (connectingRef.current) return;
 
-      // 没存密码时先问：输入的密码只用于本次连接，勾「记住」才写钥匙串。
+      // 没存密码时先问：输入的密码只用于本次连接，勾「记住」才写入本机密钥。
       let secrets: { password?: string } | undefined;
       if (connection.auth === 'password') {
         const stored = await window.eterm.hasCredential(connection.id, 'password');
@@ -992,43 +992,56 @@ export function App() {
       try {
         const template = await loadLayout(connection.id);
         const count = template ? countTemplateLeaves(template) : 1;
-        const leaves: PaneLeaf[] = [];
+        let leaves: PaneLeaf[] = [];
 
-        for (let index = 0; index < count; index += 1) {
-          const result = await window.eterm.openConnection({
-            connectionId: connection.id,
-            cols: 80,
-            rows: 24,
-            secrets,
-          });
-          if (!result.ok) {
-            for (const leaf of leaves) void window.eterm.closeSession(leaf.sessionId);
-            // 优先用结构化指纹；老适配器（如 ssh-alt）只在 detail 里带文本，保留正则兜底。
-            const fingerprint = result.error.fingerprint ?? extractFingerprint(result.error.detail ?? '');
-            const host = result.error.host ?? connection.host;
-            const port = result.error.port ?? connection.port ?? 22;
-            if (leaves.length === 0 && result.error.code === 'HOST_KEY_CHANGED' && fingerprint && host) {
-              setHostKey({
-                connection,
-                fingerprint,
-                previousFingerprint: result.error.previousFingerprint,
-                first: result.error.reason === 'first',
-                host,
-                port,
-              });
+        // 已存密码解不开或认证失败时退回密码框重试一次；输入后 secrets 置位，不会重复弹窗。
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          leaves = [];
+          let retry = false;
+          for (let index = 0; index < count; index += 1) {
+            const result = await window.eterm.openConnection({
+              connectionId: connection.id,
+              cols: 80,
+              rows: 24,
+              secrets,
+            });
+            if (!result.ok) {
+              for (const leaf of leaves) void window.eterm.closeSession(leaf.sessionId);
+              if (connection.auth === 'password' && result.error.code === 'AUTH_FAILED' && !secrets) {
+                const entered = await askPassword(connection);
+                if (!entered) return;
+                secrets = entered;
+                retry = true;
+                break;
+              }
+              // 优先用结构化指纹；老适配器（如 ssh-alt）只在 detail 里带文本，保留正则兜底。
+              const fingerprint = result.error.fingerprint ?? extractFingerprint(result.error.detail ?? '');
+              const host = result.error.host ?? connection.host;
+              const port = result.error.port ?? connection.port ?? 22;
+              if (leaves.length === 0 && result.error.code === 'HOST_KEY_CHANGED' && fingerprint && host) {
+                setHostKey({
+                  connection,
+                  fingerprint,
+                  previousFingerprint: result.error.previousFingerprint,
+                  first: result.error.reason === 'first',
+                  host,
+                  port,
+                });
+                return;
+              }
+              setError(result.error);
               return;
             }
-            setError(result.error);
-            return;
+            leaves.push({
+              type: 'leaf',
+              paneId: `pane-${++paneSequence}`,
+              sessionId: result.value.sessionId,
+              title: connection.name,
+              capabilities: result.value.capabilities,
+              connectionId: connection.id,
+            });
           }
-          leaves.push({
-            type: 'leaf',
-            paneId: `pane-${++paneSequence}`,
-            sessionId: result.value.sessionId,
-            title: connection.name,
-            capabilities: result.value.capabilities,
-            connectionId: connection.id,
-          });
+          if (!retry) break;
         }
 
         const first = leaves[0];

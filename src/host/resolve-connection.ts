@@ -137,8 +137,21 @@ async function resolveSshTarget(
 
   switch (record.auth) {
     case 'password': {
-      // 临时密码优先：用户没存密码时在连接弹窗里输入，只在本次连接使用。
-      const password = secrets?.password || (await deps.credentials.get(record.id, 'password'));
+      // 临时密码优先：用户没存密码时在连接弹窗里输入，只在本次连接使用；此时不触碰旧密文。
+      let password = secrets?.password;
+      if (!password) {
+        try {
+          password = (await deps.credentials.get(record.id, 'password')) ?? undefined;
+        } catch (error) {
+          // 旧 safeStorage 密文可能因钥匙串拒绝授权解不开：交给渲染层弹窗重新输入，不卡死在内部错误。
+          throw new ProductError('AUTH_FAILED', {
+            message: '已保存的密码无法读取',
+            next: '连接时重新输入密码，勾选「记住密码」后保存到本机密钥',
+            detail: error instanceof Error ? error.message : String(error),
+            reason: 'credential_unreadable',
+          });
+        }
+      }
       if (!password) {
         throw new ProductError('AUTH_FAILED', {
           message: '这个连接还没有保存密码',

@@ -453,7 +453,7 @@ export const enUS: Record<MessageKey, string> = {
   'connection.proxySocks5': 'SOCKS5 Proxy',
   'connection.proxyHost': 'Proxy Address',
   'connection.proxyPort': 'Port',
-  'connection.proxyHint': 'Proxy is for direct connections only; ignored with a jump host. Username and password are optional; the password is stored in the keychain.',
+  'connection.proxyHint': 'Proxy is for direct connections only; ignored with a jump host. Username and password are optional; the password is stored in the local key on this Mac.',
   'connection.proxyUsername': 'Username',
   'connection.proxyUsernamePlaceholder': 'Optional',
   'connection.proxyPassword': 'Password',
@@ -472,7 +472,7 @@ export const enUS: Record<MessageKey, string> = {
   'connection.passwordOptional':
     'Password can be empty — you will be prompted when connecting, and it is not written to disk.',
   'connect.passwordTitle': 'Enter login password',
-  'connect.passwordRemember': 'Remember password (save to keychain)',
+  'connect.passwordRemember': 'Remember password (save to local key)',
   'connect.passwordConfirm': 'Connect',
   'connection.keyRequired': 'Please choose the private key path',
   'connection.proxyHostRequired': 'Please fill in the proxy address',
