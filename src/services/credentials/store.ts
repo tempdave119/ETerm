@@ -6,6 +6,8 @@ export type SecretKind = 'password' | 'passphrase' | 'proxy-password';
 export interface SecretCodec {
   encrypt(plain: string): Promise<string>;
   decrypt(payload: string): Promise<string>;
+  /** 旧格式密文读取成功后返回重加密结果；null 表示当前格式无需迁移。 */
+  reencrypt?(payload: string, plain: string): Promise<string | null>;
 }
 
 export interface CredentialStoreOptions {
@@ -28,9 +30,16 @@ interface CredentialsFile {
 export class CredentialStore {
   readonly #codec: SecretCodec;
   readonly #file: JsonFile<CredentialsFile>;
+  readonly #log: (message: string, detail?: unknown) => void;
 
   constructor(options: CredentialStoreOptions) {
     this.#codec = options.codec;
+    this.#log =
+      options.logger ??
+      ((message, detail) => {
+        if (detail === undefined) console.warn(`[credentials] ${message}`);
+        else console.warn(`[credentials] ${message}`, detail);
+      });
     this.#file = new JsonFile<CredentialsFile>({
       filePath: join(options.baseDir, 'credentials.json'),
       empty: emptyFile,
@@ -54,10 +63,35 @@ export class CredentialStore {
     const payload = file.entries[key];
     if (!payload) return null;
 
+    let plain: string;
     try {
-      return await this.#codec.decrypt(payload);
+      plain = await this.#codec.decrypt(payload);
     } catch (error) {
       throw new Error(`凭据解密失败：${connectionId} 的 ${kind}`, { cause: error });
+    }
+    await this.#migrateLegacy(key, payload, plain);
+    return plain;
+  }
+
+  /** 旧格式密文读到明文后立刻用当前格式重写；重写失败只告警，不影响本次连接。 */
+  async #migrateLegacy(key: string, payload: string, plain: string): Promise<void> {
+    const reencrypt = this.#codec.reencrypt;
+    if (!reencrypt) return;
+    let upgraded: string | null;
+    try {
+      upgraded = await reencrypt.call(this.#codec, payload, plain);
+    } catch (error) {
+      this.#log(`凭据迁移加密失败：${key}`, error);
+      return;
+    }
+    if (!upgraded || upgraded === payload) return;
+    try {
+      await this.#file.update((file) => {
+        // 只在条目没被并发改写时替换，避免把新密码覆盖回旧值。
+        if (file.entries[key] === payload) file.entries[key] = upgraded;
+      });
+    } catch (error) {
+      this.#log(`凭据迁移写盘失败：${key}`, error);
     }
   }
 

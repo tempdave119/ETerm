@@ -77,6 +77,8 @@ if (!(await safeStorage.isAsyncEncryptionAvailable())) {
 
 配套：`src/services/credentials/store.ts:39` 文件权限 `0o600`；明文只在 set/get 调用栈停留，不落日志。
 
+> **2026-12-23 更新（F-90）**：ad-hoc 签名下 macOS 无法稳定记住 `safeStorage` 的钥匙串授权，每次启动 / 连接会重复弹系统授权框（用户实测一次连接弹两次）。已改为应用自管密钥：`credentials.key`（32 字节随机值，0600）+ AES-256-GCM（`gcm1:` 载荷）；旧 safeStorage 密文仅用于首次读取并透明迁移。安全模型从「系统钥匙串授权」降为「本机用户 0600 文件权限 + 应用层加密」，同一 macOS 用户下的其他进程理论上可读密钥与密文；这是为消除反复授权弹窗做的取舍，相关实现见 `src/host/local-key-codec.ts` 与 `tests/host/local-key-codec.test.ts`。
+
 ### 3.3 IPC：系统性入参校验
 
 `src/host/ipc.ts` 每个通道都做类型 + 长度校验，且常量集中定义：

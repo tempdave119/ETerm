@@ -45,6 +45,7 @@ import { registerSessionIpc } from './ipc.ts';
 import { registerKnownHostsIpc } from './known-hosts-ipc.ts';
 import { registerLayoutsIpc } from './layouts-ipc.ts';
 import { createSafeStorageCodec } from './secret-codec.ts';
+import { createLocalKeyCodec } from './local-key-codec.ts';
 import { registerSystemIpc } from './system-ipc.ts';
 import { registerThemesIpc } from './themes-ipc.ts';
 import { registerTransfersIpc } from './transfers-ipc.ts';
@@ -383,7 +384,10 @@ void app.whenReady().then(async () => {
   const services: AppServices = {
     connections: new ConnectionStore({ baseDir }),
     config: configStore,
-    credentials: new CredentialStore({ baseDir, codec: createSafeStorageCodec() }),
+    credentials: new CredentialStore({
+      baseDir,
+      codec: createLocalKeyCodec({ baseDir, legacy: createSafeStorageCodec() }),
+    }),
     knownHosts: new KnownHostsStore({ baseDir }),
     layouts: new LayoutStore({ baseDir }),
     themes: new ThemeStore({

@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, stat } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createLocalKeyCodec } from '../../src/host/local-key-codec.ts';
 import { CredentialStore, type SecretCodec } from '../../src/services/credentials/store.ts';
 
 const base64Codec: SecretCodec = {
@@ -106,4 +107,77 @@ test('credentials_decrypt_failure_is_reported', async () => {
   await store.set('conn-1', 'password', 'secret');
 
   await assert.rejects(store.get('conn-1', 'password'), /凭据解密失败/);
+});
+
+test('credentials_get_migrates_legacy_payload_to_local_key', async () => {
+  const dir = join(process.cwd(), 'tmp', 'tests', `credentials-${randomUUID()}`);
+  await mkdir(dir, { recursive: true });
+  const legacyPayload = Buffer.from('old-password', 'utf8').toString('base64');
+  await writeFile(
+    join(dir, 'credentials.json'),
+    JSON.stringify({ version: 1, entries: { 'conn-1:password': legacyPayload } }),
+  );
+  const legacyReads = { count: 0 };
+  const codec = createLocalKeyCodec({
+    baseDir: dir,
+    legacy: {
+      encrypt: async (plain) => Buffer.from(plain, 'utf8').toString('base64'),
+      decrypt: async (payload) => {
+        legacyReads.count += 1;
+        return Buffer.from(payload, 'base64').toString('utf8');
+      },
+    },
+  });
+  const store = new CredentialStore({ baseDir: dir, codec, logger: () => {} });
+
+  assert.equal(await store.get('conn-1', 'password'), 'old-password');
+  assert.equal(legacyReads.count, 1);
+
+  const raw = await readFile(join(dir, 'credentials.json'), 'utf8');
+  const entries = JSON.parse(raw).entries as Record<string, string>;
+  assert.ok(entries['conn-1:password']?.startsWith('gcm1:'));
+  assert.ok(!raw.includes('old-password'));
+
+  // 第二次读取直接走本地密钥，不再调用旧 safeStorage 解密器。
+  assert.equal(await store.get('conn-1', 'password'), 'old-password');
+  assert.equal(legacyReads.count, 1);
+
+  const reloaded = new CredentialStore({
+    baseDir: dir,
+    codec: createLocalKeyCodec({
+      baseDir: dir,
+      legacy: {
+        encrypt: async () => {
+          throw new Error('不应调用旧加密器');
+        },
+        decrypt: async () => {
+          throw new Error('不应调用旧解密器');
+        },
+      },
+    }),
+    logger: () => {},
+  });
+  assert.equal(await reloaded.get('conn-1', 'password'), 'old-password');
+});
+
+test('credentials_migration_error_keeps_read_available_and_logs', async () => {
+  const dir = join(process.cwd(), 'tmp', 'tests', `credentials-${randomUUID()}`);
+  await mkdir(dir, { recursive: true });
+  const legacyPayload = Buffer.from('old-password', 'utf8').toString('base64');
+  await writeFile(
+    join(dir, 'credentials.json'),
+    JSON.stringify({ version: 1, entries: { 'conn-1:password': legacyPayload } }),
+  );
+  const logs: string[] = [];
+  const codec: SecretCodec = {
+    encrypt: async (plain) => Buffer.from(plain, 'utf8').toString('base64'),
+    decrypt: async () => 'old-password',
+    reencrypt: async () => {
+      throw new Error('disk full');
+    },
+  };
+  const store = new CredentialStore({ baseDir: dir, codec, logger: (message) => logs.push(message) });
+
+  assert.equal(await store.get('conn-1', 'password'), 'old-password');
+  assert.ok(logs.some((line) => line.includes('凭据迁移加密失败')));
 });

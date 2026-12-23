@@ -67,4 +67,4 @@ description: "F-13.1 交付物：7 个产品错误码 + INTERNAL 的人话、下
 
 - 单测：`tests/core/errors.test.ts`（码默认值、覆盖 next、Node / SFTP / 文案归一）、`tests/host/session-capability.test.ts`、`tests/services/transfers.test.ts`、`tests/modules/ssh-sftp.test.ts`。
 - 错误矩阵端到端：`npm run ssh-smoke` 覆盖错主机、认证失败、错指纹、文件不存在、取消传输、无 SFTP 降级，截图 `tmp/error-*.png`。
-- 认证失败一项在自动化里用「服务器拒绝密钥」触发（与错误密码同一条 ssh2 `client-authentication` 归一分支）：开发版未签名，调用 `safeStorage` 保存密码会弹系统钥匙串授权框并阻塞无人值守运行；密码保存链路需在已授权钥匙串的日常环境手动验证。
+- 认证失败一项在自动化里用「服务器拒绝密钥」触发（与错误密码同一条 ssh2 `client-authentication` 归一分支）：凭据已改为应用自管密钥（`credentials.key`），保存密码不再触碰钥匙串，可在无人值守环境验证；仅旧 `safeStorage` 密文首次迁移读取时可能弹一次系统授权框。
