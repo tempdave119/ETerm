@@ -264,16 +264,17 @@ button {
 .terminal-gutter__row {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 1px;
   line-height: 1;
 }
 
 .terminal-gutter__time {
+  flex: 0 0 auto;
   font-variant-numeric: tabular-nums;
 }
 
 .terminal-gutter__num {
-  min-width: 3ch;
+  flex: 0 0 auto;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
