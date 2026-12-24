@@ -330,7 +330,6 @@ export const zhCN = {
   'monitor.remote': '远端',
   'monitor.cpu': 'CPU',
   'monitor.memory': '内存',
-  'monitor.load': '负载',
   'monitor.uptime': '运行时间',
   'monitor.cores': '{count} 核',
   'monitor.filesystems': '文件系统',

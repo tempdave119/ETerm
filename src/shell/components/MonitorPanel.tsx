@@ -145,13 +145,6 @@ export function MonitorPanel({
                   </div>
                 </div>
               </div>
-
-              <div className="monitor-fact-row">
-                <span>{t('monitor.load')}</span>
-                <span className="monitor-row__value" data-testid="monitor-load">
-                  {stats.load.map((value) => value.toFixed(2)).join(' / ')}
-                </span>
-              </div>
             </section>
 
             {stats.filesystems?.length ? (

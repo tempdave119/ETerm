@@ -331,7 +331,6 @@ export const enUS: Record<MessageKey, string> = {
   'monitor.remote': 'Remote',
   'monitor.cpu': 'CPU',
   'monitor.memory': 'Memory',
-  'monitor.load': 'Load',
   'monitor.uptime': 'Uptime',
   'monitor.cores': '{count} cores',
   'monitor.filesystems': 'Filesystems',

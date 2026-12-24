@@ -1655,7 +1655,7 @@ export function App() {
   const leftPanels = dockPanels('left');
   const rightPanels = dockPanels('right');
   const bottomPanels = dockPanels('bottom');
-  const fontSize = effectiveConfig?.terminal.fontSize ?? 13;
+  const fontSize = effectiveConfig?.terminal.fontSize ?? 12;
   const onboarded = effectiveConfig?.ui.onboarded ?? true;
   const fontFamily = effectiveConfig?.terminal.fontFamily ?? 'sf-mono';
   const lineHeight = effectiveConfig?.terminal.lineHeight ?? 1.2;
@@ -1664,7 +1664,7 @@ export function App() {
   const scrollback = effectiveConfig?.terminal.scrollback ?? 10000;
   const showLineNumbers = effectiveConfig?.terminal.showLineNumbers ?? true;
   const showTimestamps = effectiveConfig?.terminal.showTimestamps ?? true;
-  const rightClick = effectiveConfig?.terminal.rightClick ?? 'paste';
+  const rightClick = effectiveConfig?.terminal.rightClick ?? 'menu';
   const rightClickCopySelection = effectiveConfig?.terminal.rightClickCopySelection ?? false;
   const density = effectiveConfig?.ui.density ?? 'comfortable';
   const themePreference = effectiveConfig?.ui.theme ?? 'system';

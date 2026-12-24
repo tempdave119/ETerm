@@ -91,8 +91,8 @@ test('config_file_keeps_valid_fields_when_one_field_is_bad', () => {
     },
   });
 
-  assert.equal(file.config.terminal.fontSize, 13);
-  assert.equal(file.config.terminal.rightClick, 'paste');
+  assert.equal(file.config.terminal.fontSize, 12);
+  assert.equal(file.config.terminal.rightClick, 'menu');
   assert.equal(file.config.terminal.rightClickCopySelection, false);
   assert.equal(file.config.ssh.keepaliveInterval, 30);
   assert.equal(file.config.ssh.keepaliveCountMax, 3);

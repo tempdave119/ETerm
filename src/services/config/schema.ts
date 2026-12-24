@@ -92,7 +92,7 @@ export interface ConfigFile {
 export function defaultConfig(): AppConfig {
   return {
     terminal: {
-      fontSize: 13,
+      fontSize: 12,
       fontFamily: DEFAULT_TERMINAL_FONT_FAMILY,
       lineHeight: DEFAULT_TERMINAL_LINE_HEIGHT,
       cursorStyle: DEFAULT_TERMINAL_CURSOR_STYLE,
@@ -100,7 +100,7 @@ export function defaultConfig(): AppConfig {
       scrollback: DEFAULT_TERMINAL_SCROLLBACK,
       showLineNumbers: true,
       showTimestamps: true,
-      rightClick: 'paste',
+      rightClick: 'menu',
       rightClickCopySelection: false,
       localCommand: '',
     },

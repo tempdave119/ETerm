@@ -351,7 +351,8 @@ try {
     '真彩色输出',
   );
 
-  // 右键粘贴：默认 rightClick=paste，剪贴板经主进程白名单通道送到 xterm。
+  // 右键粘贴：显式切到 rightClick=paste（默认已改为右键菜单），验证剪贴板经主进程白名单通道送到 xterm。
+  await evaluate(`window.eterm.getConfig().then((r) => (r.ok ? window.eterm.saveConfig({ ...r.value, terminal: { ...r.value.terminal, rightClick: 'paste' } }) : null))`);
   await evaluate(`window.eterm.writeClipboard('echo right-click-ok')`);
   const contextMenuDispatched = await evaluate(`(() => {
     const host = document.querySelector('.pane[data-active="true"] .terminal-host');
@@ -758,7 +759,7 @@ try {
     '主题草稿预览',
   );
   const previewConfig = await readConfig();
-  if (previewConfig?.terminal.fontSize !== 13 || previewConfig?.ui.density !== 'comfortable') {
+  if (previewConfig?.terminal.fontSize !== 12 || previewConfig?.ui.density !== 'comfortable') {
     throw new Error('草稿预览不应写入磁盘');
   }
   const themeShot = await client.send('Page.captureScreenshot', { format: 'png' });
@@ -1300,7 +1301,7 @@ try {
     async () => {
       const config = await readConfig();
       return (
-        config?.terminal.fontSize === 13 &&
+        config?.terminal.fontSize === 12 &&
         config?.ui.density === 'comfortable' &&
         config?.shortcuts.overrides['panel.monitor']?.code === 'KeyJ' &&
         config?.shortcuts.overrides['tab.next'] === null

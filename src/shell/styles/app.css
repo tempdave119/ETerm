@@ -256,7 +256,7 @@ button {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: 0 3px;
+  padding: 0 2px;
   user-select: none;
   white-space: pre;
 }
@@ -264,7 +264,7 @@ button {
 .terminal-gutter__row {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   line-height: 1;
 }
 
@@ -1905,11 +1905,6 @@ button {
   overflow-y: auto;
 }
 
-.monitor-row__value {
-  color: var(--text-primary);
-  font-variant-numeric: tabular-nums;
-}
-
 .monitor-source {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -2055,15 +2050,6 @@ button {
 
 .monitor-meter--metric {
   height: 6px;
-}
-
-.monitor-fact-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-base);
-  color: var(--text-tertiary);
-  font-size: var(--font-aux);
 }
 
 .monitor-sort-wrap {

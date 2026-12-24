@@ -49,11 +49,11 @@ test('terminal_gutter_prefix_formats_time_line_and_wrapped_blank', () => {
   const at = new Date(2026, 11, 24, 21, 22, 57).getTime();
   assert.equal(
     formatGutterPrefix(at, 7, { showTimestamps: true, showLineNumbers: true }),
-    '[21:22:57] 7 ',
+    '21:22:57 7 ',
   );
   assert.equal(
     formatGutterPrefix(null, 8, { showTimestamps: true, showLineNumbers: true }),
-    '           8 ',
+    '         8 ',
   );
   assert.equal(formatGutterPrefix(null, null, { showTimestamps: true, showLineNumbers: true }), '');
   assert.equal(formatGutterPrefix(at, 7, { showTimestamps: false, showLineNumbers: true }), '7 ');
@@ -73,7 +73,7 @@ test('terminal_buffer_export_includes_gutter_columns_per_row', () => {
   const text = terminalBufferToText(lines, { showTimestamps: true, showLineNumbers: true });
   assert.equal(
     text,
-    '[21:22:57] 1 Last login: Wed Dec 23\n[21:22:57] 2 root@ubt:~# ls\n\n[21:23:01] 3 panel-v2.6.0-linux-amd64\n',
+    '21:22:57 1 Last login: Wed Dec 23\n21:22:57 2 root@ubt:~# ls\n\n21:23:01 3 panel-v2.6.0-linux-amd64\n',
   );
   const onlyLine = terminalBufferToText(lines, { showTimestamps: false, showLineNumbers: true });
   assert.equal(
@@ -94,12 +94,12 @@ test('terminal_selection_text_adds_gutter_prefix_and_clips_columns', () => {
     { x: 11, y: 1 },
     { showTimestamps: true, showLineNumbers: true },
   );
-  assert.equal(text, '[21:22:57] 1 root@ubt:~# ls\n[21:22:57] 2 panel-linux');
+  assert.equal(text, '21:22:57 1 root@ubt:~# ls\n21:22:57 2 panel-linux');
   const partial = terminalSelectionToText(
     lines,
     { x: 12, y: 0 },
     { x: 14, y: 0 },
     { showTimestamps: true, showLineNumbers: true },
   );
-  assert.equal(partial, '[21:22:57] 1 ls');
+  assert.equal(partial, '21:22:57 1 ls');
 });

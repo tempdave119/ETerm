@@ -235,7 +235,7 @@ button {
 }
 
 .terminal-gutter {
-  padding: 0 6px;
+  padding: 0 2px;
   background: var(--bg-canvas);
   font-variant-numeric: tabular-nums;
 }
@@ -631,15 +631,6 @@ button {
   height: 3px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--text-primary) 10%, transparent);
-}
-
-.monitor-fact-row {
-  padding: 0 2px;
-  font-size: 11px;
-}
-
-.monitor-row__value {
-  font-size: 11px;
 }
 
 .monitor-section {

@@ -503,7 +503,7 @@ export function TerminalView({
                 style={{ height: cellHeight > 0 ? cellHeight : undefined }}
               >
                 {showTimestamps ? (
-                  <span className="terminal-gutter__time">{row.time ? `[${formatClock(row.time)}]` : ''}</span>
+                  <span className="terminal-gutter__time">{row.time ? formatClock(row.time) : ''}</span>
                 ) : null}
                 {showLineNumbers && row.line !== null ? (
                   <span className="terminal-gutter__num">{row.line}</span>

@@ -54,7 +54,7 @@ test('settings_preview_only_applies_appearance_fields', () => {
   assert.equal(preview.files.openByDefault, false);
   assert.deepEqual(preview.shortcuts.overrides, {});
   // 已保存值不被修改。
-  assert.equal(saved.terminal.fontSize, 13);
+  assert.equal(saved.terminal.fontSize, 12);
   assert.equal(saved.terminal.lineHeight, 1.2);
 });
 

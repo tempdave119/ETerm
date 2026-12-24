@@ -28,7 +28,7 @@ function formatClock(epoch: number): string {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
-/** 单行 gutter 前缀：`[HH:MM:SS] 行号 `；折行续行时间列留空对齐，空行返回空串。 */
+/** 单行 gutter 前缀：`HH:MM:SS 行号 `；折行续行时间列留空对齐，空行返回空串。 */
 export function formatGutterPrefix(
   time: number | null | undefined,
   line: number | null | undefined,
@@ -37,7 +37,7 @@ export function formatGutterPrefix(
   const showTime = Boolean(options.showTimestamps) && typeof time === 'number';
   const showLine = Boolean(options.showLineNumbers) && typeof line === 'number';
   if (!showTime && !showLine) return '';
-  const timePart = options.showTimestamps ? (showTime ? `[${formatClock(time as number)}]` : ' '.repeat(10)) : '';
+  const timePart = options.showTimestamps ? (showTime ? formatClock(time as number) : ' '.repeat(8)) : '';
   const linePart = showLine ? String(line) : '';
   if (options.showTimestamps && options.showLineNumbers) return `${timePart} ${linePart} `;
   if (options.showTimestamps) return `${timePart} `;
