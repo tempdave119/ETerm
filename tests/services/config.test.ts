@@ -175,7 +175,11 @@ test('config_terminal_appearance_defaults_and_fallbacks', () => {
   assert.equal(file.config.terminal.lineHeight, 1.2);
   assert.equal(file.config.terminal.cursorStyle, 'block');
   assert.equal(file.config.terminal.cursorBlink, true);
-  assert.equal(file.config.terminal.scrollback, 1000);
+  assert.equal(file.config.terminal.scrollback, 10000);
+
+  // 已去掉的 1000 档位：旧配置读到时回退默认 10000，不报错。
+  const legacy = parseConfigFile({ version: 1, config: { terminal: { scrollback: 1000 } } });
+  assert.equal(legacy.config.terminal.scrollback, 10000);
 
   const ok = parseConfigFile({
     version: 1,

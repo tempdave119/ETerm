@@ -84,6 +84,7 @@ export function buildMenuTemplate(
       submenu: [
         { label: t('menu.newTerminal'), accelerator: accel('terminal.new'), click: () => run('terminal.new') },
         { label: t('menu.newConnection'), accelerator: accel('connection.new'), click: () => run('connection.new') },
+        { label: t('menu.saveTerminal'), accelerator: accel('terminal.save'), click: () => run('terminal.save') },
         { type: 'separator' },
         { label: t('menu.closeTab'), accelerator: accel('tab.close'), click: () => run('tab.close') },
       ],

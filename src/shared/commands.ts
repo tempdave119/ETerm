@@ -32,6 +32,13 @@ export const COMMANDS: readonly CommandDefinition[] = [
     shortcut: { code: 'KeyT' },
   },
   {
+    id: 'terminal.save',
+    titleKey: 'command.terminal.save',
+    groupKey: 'command.group.terminal',
+    keywords: ['save', 'export', 'download', 'buffer', '历史', '另存', '导出', '保存'],
+    shortcut: { code: 'KeyS' },
+  },
+  {
     id: 'terminal.find',
     titleKey: 'command.terminal.find',
     groupKey: 'command.group.terminal',

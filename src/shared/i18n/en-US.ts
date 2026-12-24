@@ -56,6 +56,7 @@ export const enUS: Record<MessageKey, string> = {
   'menu.file': 'File',
   'menu.newTerminal': 'New Terminal',
   'menu.newConnection': 'New Connection',
+  'menu.saveTerminal': 'Save Terminal Contents…',
   'menu.closeTab': 'Close Tab',
   'menu.edit': 'Edit',
   'menu.view': 'View',
@@ -81,6 +82,7 @@ export const enUS: Record<MessageKey, string> = {
 
   // 命令
   'command.terminal.new': 'New Terminal',
+  'command.terminal.save': 'Save Terminal Contents…',
   'command.terminal.find': 'Find in Terminal',
   'command.connection.new': 'New Connection',
   'command.tab.close': 'Close Tab',
@@ -378,6 +380,8 @@ export const enUS: Record<MessageKey, string> = {
   'terminal.exited': '[Process exited with code {code}]',
   'terminal.unknownCode': 'unknown',
   'terminal.clear': 'Clear',
+  'terminal.save': 'Save As…',
+  'terminal.saveFilter': 'Text File',
   'terminal.findPlaceholder': 'Find',
   'terminal.findPrev': 'Previous match',
   'terminal.findNext': 'Next match',

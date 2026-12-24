@@ -5,7 +5,7 @@ import { Terminal, type ITheme } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { SearchAddon } from '@xterm/addon-search';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
-import type { RightClickAction } from '../../shared/ipc.ts';
+import type { ProductErrorInfo, RightClickAction } from '../../shared/ipc.ts';
 import {
   TERMINAL_FONT_STACKS,
   type TerminalCursorStyle,
@@ -16,9 +16,16 @@ import { attachSession } from '../session-stream.ts';
 import { registerTerminal } from '../debug-bridge.ts';
 import { GutterTracker } from '../gutter-tracker.ts';
 import { resizeTerminal } from '../terminal-resize.ts';
+import {
+  terminalBufferToText,
+  terminalSaveFileName,
+  type TerminalBufferLine,
+} from '../terminal-text.ts';
 
 interface TerminalViewProps {
   sessionId: string;
+  /** 标签 / 窗格标题：另存终端内容时作默认文件名。 */
+  title: string;
   active: boolean;
   fontSize: number;
   fontFamily: TerminalFontFamily;
@@ -32,8 +39,9 @@ interface TerminalViewProps {
   theme: ITheme;
   rightClick: RightClickAction;
   rightClickCopySelection: boolean;
-  /** 把复制 / 粘贴 / 全选句柄交给外壳，供应用菜单调用；卸载时传 null。 */
+  /** 把复制 / 粘贴 / 全选 / 另存句柄交给外壳，供应用菜单调用；卸载时传 null。 */
   onReady?(handle: TerminalHandle | null): void;
+  onError?(error: ProductErrorInfo): void;
 }
 
 interface GutterRow {
@@ -64,6 +72,8 @@ export interface TerminalHandle {
   copy(): void;
   paste(): void;
   selectAll(): void;
+  /** 把当前终端缓冲（含滚回历史）另存为文本文件。 */
+  save(): void;
   /** 打开终端内搜索条并聚焦输入框。 */
   find(): void;
 }
@@ -83,6 +93,7 @@ function pasteClipboard(term: Terminal | null): void {
 
 export function TerminalView({
   sessionId,
+  title,
   active,
   fontSize,
   fontFamily,
@@ -96,6 +107,7 @@ export function TerminalView({
   rightClick,
   rightClickCopySelection,
   onReady,
+  onError,
 }: TerminalViewProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
@@ -112,12 +124,19 @@ export function TerminalView({
   const gutterFrameRef = useRef<number | null>(null);
   const rightClickRef = useRef(rightClick);
   const copySelectionRef = useRef(rightClickCopySelection);
-  // 用 ref 保存回调：onReady 变化不应该重建终端实例。
+  // 用 ref 保存回调：onReady / title / onError 变化不应该重建终端实例。
   const onReadyRef = useRef(onReady);
+  const titleRef = useRef(title);
+  const onErrorRef = useRef(onError);
 
   useEffect(() => {
     onReadyRef.current = onReady;
   }, [onReady]);
+
+  useEffect(() => {
+    titleRef.current = title;
+    onErrorRef.current = onError;
+  }, [title, onError]);
 
   useEffect(() => {
     rightClickRef.current = rightClick;
@@ -126,6 +145,23 @@ export function TerminalView({
   }, [rightClick, rightClickCopySelection]);
 
   const getTracker = (): GutterTracker => (trackerRef.current ??= new GutterTracker());
+
+  const saveToFile = async (): Promise<void> => {
+    const term = termRef.current;
+    if (!term) return;
+    const buffer = term.buffer.active;
+    const lines: TerminalBufferLine[] = [];
+    for (let index = 0; index < buffer.length; index += 1) {
+      const line = buffer.getLine(index);
+      if (!line) continue;
+      lines.push({ text: line.translateToString(true), wrapped: line.isWrapped });
+    }
+    const result = await window.eterm.saveTerminalText(
+      terminalBufferToText(lines),
+      terminalSaveFileName(titleRef.current),
+    );
+    if (!result.ok) onErrorRef.current?.(result.error);
+  };
 
   // 不用 FitAddon.fit()：它直接调 term.resize 会触发行重排，列宽变化时 zsh 重画提示符会错位。
   const fitTerminal = (): void => {
@@ -199,7 +235,7 @@ export function TerminalView({
       endRow,
       bufferLength: buffer.length,
       newlines,
-      atCapacity: buffer.baseY >= (term.options.scrollback ?? 1000),
+      atCapacity: buffer.baseY >= (term.options.scrollback ?? 10000),
     });
     scheduleGutterSync();
   };
@@ -248,6 +284,9 @@ export function TerminalView({
       copy: () => copySelection(term),
       paste: () => pasteClipboard(term),
       selectAll: () => term.selectAll(),
+      save: () => {
+        void saveToFile();
+      },
       find: () => {
         setFindOpen(true);
         // 等浮层挂载后再聚焦，否则 ref 还没指向输入框。
@@ -266,7 +305,7 @@ export function TerminalView({
       }
       setMenu({
         x: Math.min(event.clientX, Math.max(0, window.innerWidth - 160)),
-        y: Math.min(event.clientY, Math.max(0, window.innerHeight - 160)),
+        y: Math.min(event.clientY, Math.max(0, window.innerHeight - 200)),
       });
     };
     host.addEventListener('contextmenu', onContextMenu);
@@ -543,6 +582,18 @@ export function TerminalView({
                 }}
               >
                 {t('common.selectAll')}
+              </button>
+              <button
+                className="terminal-menu__item"
+                type="button"
+                role="menuitem"
+                data-testid="terminal-menu-save"
+                onClick={() => {
+                  void saveToFile();
+                  setMenu(null);
+                }}
+              >
+                {t('terminal.save')}
               </button>
               <button
                 className="terminal-menu__item"

@@ -20,10 +20,10 @@ export const TERMINAL_FONT_STACKS: Record<TerminalFontFamily, string> = {
 export const TERMINAL_CURSOR_STYLES = ['block', 'bar', 'underline'] as const;
 export type TerminalCursorStyle = (typeof TERMINAL_CURSOR_STYLES)[number];
 
-export const TERMINAL_SCROLLBACK_OPTIONS = [1000, 5000, 10000] as const;
+export const TERMINAL_SCROLLBACK_OPTIONS = [5000, 10000, 50000] as const;
 export const TERMINAL_LINE_HEIGHT_RANGE = { min: 1, max: 1.6 } as const;
 
 export const DEFAULT_TERMINAL_FONT_FAMILY: TerminalFontFamily = 'sf-mono';
 export const DEFAULT_TERMINAL_LINE_HEIGHT = 1.2;
 export const DEFAULT_TERMINAL_CURSOR_STYLE: TerminalCursorStyle = 'block';
-export const DEFAULT_TERMINAL_SCROLLBACK = 1000;
+export const DEFAULT_TERMINAL_SCROLLBACK = 10000;

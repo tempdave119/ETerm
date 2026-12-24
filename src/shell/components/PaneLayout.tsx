@@ -1,6 +1,6 @@
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { X } from 'lucide-react';
-import type { RightClickAction } from '../../shared/ipc.ts';
+import type { ProductErrorInfo, RightClickAction } from '../../shared/ipc.ts';
 import type { TerminalCursorStyle, TerminalFontFamily } from '../../shared/terminal-font.ts';
 import type { LayoutNode, SplitNode } from '../layout.ts';
 import type { ITheme } from '@xterm/xterm';
@@ -28,6 +28,7 @@ interface PaneLayoutProps {
   onResizeEnd(splitId: string, ratio: number): void;
   /** 终端的复制 / 粘贴 / 全选句柄按 pane 登记，菜单编辑动作作用于活动 pane。 */
   onTerminalReady(paneId: string, handle: TerminalHandle | null): void;
+  onError(error: ProductErrorInfo): void;
 }
 
 export function PaneLayout({
@@ -51,6 +52,7 @@ export function PaneLayout({
   onResize,
   onResizeEnd,
   onTerminalReady,
+  onError,
 }: PaneLayoutProps) {
   if (node.type === 'leaf') {
     const active = node.paneId === activePaneId;
@@ -82,6 +84,7 @@ export function PaneLayout({
         <div className="pane-node__body">
           <TerminalView
             sessionId={node.sessionId}
+            title={node.title}
             active={active && tabActive}
             fontSize={fontSize}
             fontFamily={fontFamily}
@@ -95,6 +98,7 @@ export function PaneLayout({
             rightClick={rightClick}
             rightClickCopySelection={rightClickCopySelection}
             onReady={(handle) => onTerminalReady(node.paneId, handle)}
+            onError={onError}
           />
         </div>
       </section>
@@ -155,6 +159,7 @@ export function PaneLayout({
           onResize={onResize}
           onResizeEnd={onResizeEnd}
           onTerminalReady={onTerminalReady}
+          onError={onError}
         />
       </div>
       <div
@@ -186,6 +191,7 @@ export function PaneLayout({
           onResize={onResize}
           onResizeEnd={onResizeEnd}
           onTerminalReady={onTerminalReady}
+          onError={onError}
         />
       </div>
     </div>

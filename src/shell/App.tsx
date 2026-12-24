@@ -1348,6 +1348,11 @@ export function App() {
         case 'terminal.new':
           void openLocalTerminal();
           break;
+        case 'terminal.save': {
+          const paneId = activePaneRef.current;
+          if (paneId) terminalHandlesRef.current.get(paneId)?.save();
+          break;
+        }
         case 'terminal.find': {
           const paneId = activePaneRef.current;
           if (paneId) terminalHandlesRef.current.get(paneId)?.find();
@@ -1656,7 +1661,7 @@ export function App() {
   const lineHeight = effectiveConfig?.terminal.lineHeight ?? 1.2;
   const cursorStyle = effectiveConfig?.terminal.cursorStyle ?? 'block';
   const cursorBlink = effectiveConfig?.terminal.cursorBlink ?? true;
-  const scrollback = effectiveConfig?.terminal.scrollback ?? 1000;
+  const scrollback = effectiveConfig?.terminal.scrollback ?? 10000;
   const showLineNumbers = effectiveConfig?.terminal.showLineNumbers ?? true;
   const showTimestamps = effectiveConfig?.terminal.showTimestamps ?? true;
   const rightClick = effectiveConfig?.terminal.rightClick ?? 'paste';
@@ -1773,6 +1778,7 @@ export function App() {
                     onResize={(splitId, ratio) => resizePane(tab.id, splitId, ratio)}
                     onResizeEnd={(splitId, ratio) => finishResize(tab.id, splitId, ratio)}
                     onTerminalReady={registerTerminalHandle}
+                    onError={setError}
                   />
                 </section>
               ))

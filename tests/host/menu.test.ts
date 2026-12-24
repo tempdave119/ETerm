@@ -60,6 +60,7 @@ test('menu_template_has_core_menus_and_items', () => {
   const file = submenuOf(template, '文件');
   assert.equal(itemByLabel(file, '新建终端').accelerator, 'CommandOrControl+T');
   assert.equal(itemByLabel(file, '新建连接').accelerator, 'CommandOrControl+N');
+  assert.equal(itemByLabel(file, '终端内容另存为…').accelerator, 'CommandOrControl+S');
   assert.equal(itemByLabel(file, '关闭标签').accelerator, 'CommandOrControl+W');
 
   const view = submenuOf(template, '视图');
@@ -91,9 +92,10 @@ test('menu_items_dispatch_commands', () => {
   const template = buildMenuTemplate(resolveShortcuts({}), createActions((command) => run.push(command)), 'ETerm');
   const file = submenuOf(template, '文件');
   (itemByLabel(file, '新建终端').click as (() => void) | undefined)?.();
+  (itemByLabel(file, '终端内容另存为…').click as (() => void) | undefined)?.();
   const edit = submenuOf(template, '编辑');
   (itemByLabel(edit, '复制').click as (() => void) | undefined)?.();
-  assert.deepEqual(run, ['terminal.new', 'edit.copy']);
+  assert.deepEqual(run, ['terminal.new', 'terminal.save', 'edit.copy']);
 });
 
 test('menu_window_reset_action_is_wired', () => {

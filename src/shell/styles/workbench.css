@@ -236,8 +236,7 @@ button {
 
 .terminal-gutter {
   padding: 0 6px;
-  border-right: 1px solid var(--border-subtle);
-  background: color-mix(in srgb, var(--bg-panel) 55%, var(--bg-canvas));
+  background: var(--bg-canvas);
   font-variant-numeric: tabular-nums;
 }
 

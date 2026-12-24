@@ -17,6 +17,7 @@ import {
   PLUGINS_IPC,
   SERIAL_IPC,
   SYSTEM_IPC,
+  TERMINAL_IPC,
   THEMES_IPC,
   TRANSFERS_IPC,
   type AppConfig,
@@ -186,6 +187,9 @@ const api: EtermApi = {
   getSystemStats: () => ipcRenderer.invoke(SYSTEM_IPC.stats) as Promise<IpcResult<SystemStats>>,
   getRemoteStats: (sessionId: string) =>
     ipcRenderer.invoke(SYSTEM_IPC.remoteStats, { sessionId }) as Promise<IpcResult<SystemStats>>,
+
+  saveTerminalText: (content: string, defaultName: string) =>
+    ipcRenderer.invoke(TERMINAL_IPC.saveText, content, defaultName) as Promise<IpcResult<string | null>>,
 
   readClipboard: () => ipcRenderer.invoke(CLIPBOARD_IPC.read) as Promise<IpcResult<string>>,
   writeClipboard: (text: string) =>

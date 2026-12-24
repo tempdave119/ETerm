@@ -123,6 +123,10 @@ export const CLIPBOARD_IPC = {
   write: 'clipboard:write',
 } as const;
 
+export const TERMINAL_IPC = {
+  saveText: 'terminal:save-text',
+} as const;
+
 export const CONFIG_IPC = {
   get: 'config:get',
   save: 'config:save',
@@ -292,6 +296,9 @@ export interface EtermApi {
 
   getSystemStats(): Promise<IpcResult<SystemStats>>;
   getRemoteStats(sessionId: string): Promise<IpcResult<SystemStats>>;
+
+  /** 终端内容另存为文本文件；返回保存路径，取消返回 null。 */
+  saveTerminalText(content: string, defaultName: string): Promise<IpcResult<string | null>>;
 
   readClipboard(): Promise<IpcResult<string>>;
   writeClipboard(text: string): Promise<IpcResult<null>>;

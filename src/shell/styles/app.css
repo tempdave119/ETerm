@@ -257,7 +257,6 @@ button {
   flex-direction: column;
   overflow: hidden;
   padding: 0 3px;
-  border-right: 1px solid var(--border-subtle);
   user-select: none;
   white-space: pre;
 }

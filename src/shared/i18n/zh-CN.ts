@@ -55,6 +55,7 @@ export const zhCN = {
   'menu.file': '文件',
   'menu.newTerminal': '新建终端',
   'menu.newConnection': '新建连接',
+  'menu.saveTerminal': '终端内容另存为…',
   'menu.closeTab': '关闭标签',
   'menu.edit': '编辑',
   'menu.view': '视图',
@@ -80,6 +81,7 @@ export const zhCN = {
 
   // 命令
   'command.terminal.new': '新建终端',
+  'command.terminal.save': '终端内容另存为…',
   'command.terminal.find': '在终端中查找',
   'command.connection.new': '新建连接',
   'command.tab.close': '关闭当前标签',
@@ -377,6 +379,8 @@ export const zhCN = {
   'terminal.exited': '[进程已退出，代码 {code}]',
   'terminal.unknownCode': '未知',
   'terminal.clear': '清屏',
+  'terminal.save': '另存为…',
+  'terminal.saveFilter': '文本文件',
   'terminal.findPlaceholder': '查找',
   'terminal.findPrev': '上一个匹配',
   'terminal.findNext': '下一个匹配',

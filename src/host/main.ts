@@ -49,6 +49,7 @@ import { createLocalKeyCodec } from './local-key-codec.ts';
 import { registerSystemIpc } from './system-ipc.ts';
 import { registerThemesIpc } from './themes-ipc.ts';
 import { registerTransfersIpc } from './transfers-ipc.ts';
+import { registerTerminalTextIpc } from './terminal-text-ipc.ts';
 import { buildMenuTemplate } from './menu.ts';
 import { buildTrayMenu, createAppTray, type TrayActions } from './tray.ts';
 
@@ -86,6 +87,7 @@ let disposeConnectionOpenIpc: (() => void) | null = null;
 let disposeFilesIpc: (() => void) | null = null;
 let disposeForwardsIpc: (() => void) | null = null;
 let disposeTransfersIpc: (() => void) | null = null;
+let disposeTerminalTextIpc: (() => void) | null = null;
 let transferQueue: TransferQueue | null = null;
 let disposeKnownHostsIpc: (() => void) | null = null;
 let disposeComponentsIpc: (() => void) | null = null;
@@ -309,6 +311,7 @@ async function createWindow(): Promise<void> {
     },
   });
   disposeTransfersIpc = registerTransfersIpc(transferQueue, service, window);
+  disposeTerminalTextIpc = registerTerminalTextIpc(window);
   if (appServices) {
     const settings = appServices.config;
     disposeConfigIpc = registerConfigIpc(settings, window, (config) => {
@@ -342,6 +345,8 @@ async function createWindow(): Promise<void> {
     disposeClipboardIpc = null;
     disposeTransfersIpc?.();
     disposeTransfersIpc = null;
+    disposeTerminalTextIpc?.();
+    disposeTerminalTextIpc = null;
     disposeConfigIpc?.();
     disposeConfigIpc = null;
     transferQueue?.dispose();
