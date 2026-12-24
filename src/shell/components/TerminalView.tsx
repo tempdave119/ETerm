@@ -19,6 +19,7 @@ import { resizeTerminal } from '../terminal-resize.ts';
 import {
   terminalBufferToText,
   terminalSaveFileName,
+  terminalSelectionToText,
   type TerminalBufferLine,
 } from '../terminal-text.ts';
 
@@ -78,12 +79,6 @@ export interface TerminalHandle {
   find(): void;
 }
 
-function copySelection(term: Terminal | null): void {
-  if (!term || !term.hasSelection()) return;
-  void window.eterm.writeClipboard(term.getSelection());
-  term.clearSelection();
-}
-
 function pasteClipboard(term: Terminal | null): void {
   if (!term) return;
   void window.eterm.readClipboard().then((result) => {
@@ -128,6 +123,7 @@ export function TerminalView({
   const onReadyRef = useRef(onReady);
   const titleRef = useRef(title);
   const onErrorRef = useRef(onError);
+  const gutterOptionsRef = useRef({ showTimestamps, showLineNumbers });
 
   useEffect(() => {
     onReadyRef.current = onReady;
@@ -139,6 +135,10 @@ export function TerminalView({
   }, [title, onError]);
 
   useEffect(() => {
+    gutterOptionsRef.current = { showTimestamps, showLineNumbers };
+  }, [showTimestamps, showLineNumbers]);
+
+  useEffect(() => {
     rightClickRef.current = rightClick;
     copySelectionRef.current = rightClickCopySelection;
     if (rightClick !== 'menu') setMenu(null);
@@ -146,18 +146,49 @@ export function TerminalView({
 
   const getTracker = (): GutterTracker => (trackerRef.current ??= new GutterTracker());
 
+  const collectBufferLines = (term: Terminal): TerminalBufferLine[] => {
+    const buffer = term.buffer.active;
+    const tracker = getTracker();
+    const lines: TerminalBufferLine[] = [];
+    for (let row = 0; row < buffer.length; row += 1) {
+      const line = buffer.getLine(row);
+      if (!line) continue;
+      // 与 gutter 显示一致：只在可见列内有内容时算一行，折行续行不记时间。
+      const hasContent = Boolean(line.translateToString(true, 0, term.cols));
+      const lineNumber = tracker.lineOf(row);
+      lines.push({
+        text: line.translateToString(true),
+        wrapped: line.isWrapped,
+        time: !hasContent || line.isWrapped ? null : tracker.timeOf(row),
+        line: hasContent ? lineNumber : null,
+      });
+    }
+    return lines;
+  };
+
+  const copyCurrentSelection = (): void => {
+    const term = termRef.current;
+    if (!term || !term.hasSelection()) return;
+    const options = gutterOptionsRef.current;
+    const range = term.getSelectionPosition();
+    const buffer = term.buffer.active;
+    let text = term.getSelection();
+    if (
+      range &&
+      buffer.type === 'normal' &&
+      (options.showTimestamps || options.showLineNumbers)
+    ) {
+      text = terminalSelectionToText(collectBufferLines(term), range.start, range.end, options);
+    }
+    void window.eterm.writeClipboard(text);
+    term.clearSelection();
+  };
+
   const saveToFile = async (): Promise<void> => {
     const term = termRef.current;
     if (!term) return;
-    const buffer = term.buffer.active;
-    const lines: TerminalBufferLine[] = [];
-    for (let index = 0; index < buffer.length; index += 1) {
-      const line = buffer.getLine(index);
-      if (!line) continue;
-      lines.push({ text: line.translateToString(true), wrapped: line.isWrapped });
-    }
     const result = await window.eterm.saveTerminalText(
-      terminalBufferToText(lines),
+      terminalBufferToText(collectBufferLines(term), gutterOptionsRef.current),
       terminalSaveFileName(titleRef.current),
     );
     if (!result.ok) onErrorRef.current?.(result.error);
@@ -281,7 +312,7 @@ export function TerminalView({
     scheduleGutterSync();
 
     onReadyRef.current?.({
-      copy: () => copySelection(term),
+      copy: () => copyCurrentSelection(),
       paste: () => pasteClipboard(term),
       selectAll: () => term.selectAll(),
       save: () => {
@@ -299,7 +330,7 @@ export function TerminalView({
       const action = rightClickRef.current;
       if (action === 'off') return;
       if (action === 'paste') {
-        if (copySelectionRef.current && term.hasSelection()) copySelection(term);
+        if (copySelectionRef.current && term.hasSelection()) copyCurrentSelection();
         else pasteClipboard(term);
         return;
       }
@@ -316,7 +347,7 @@ export function TerminalView({
       if (event.type !== 'keydown' || !event.metaKey || event.altKey) return true;
       if (event.code === 'KeyC') {
         if (!term.hasSelection()) return true;
-        copySelection(term);
+        copyCurrentSelection();
         return false;
       }
       if (event.code === 'KeyV') {
@@ -555,7 +586,7 @@ export function TerminalView({
                 type="button"
                 role="menuitem"
                 onClick={() => {
-                  copySelection(termRef.current);
+                  copyCurrentSelection();
                   setMenu(null);
                 }}
               >
