@@ -509,10 +509,11 @@ button {
 }
 
 .tree-connection {
-  gap: 7px;
+  gap: 6px;
   height: 30px;
   margin: 1px 6px;
-  padding: 0 8px;
+  /* 与分组头对齐：margin 6 + padding-left 4 = 10，图标列和名称起点与分组行一致。 */
+  padding: 0 8px 0 4px;
   border-radius: var(--radius-sm);
   transition: background 90ms ease;
 }
@@ -556,6 +557,8 @@ button {
 }
 
 .tree-connection__actions {
+  /* 行右缘在 sidebar-6，按钮右缘再收 4px → sidebar-10，与分组头的操作按钮右缘对齐。 */
+  inset-inline-end: 4px;
   background: color-mix(in srgb, var(--bg-panel) 94%, transparent);
   border-radius: 5px;
 }
