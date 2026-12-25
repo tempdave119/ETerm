@@ -658,7 +658,7 @@ button {
 
 .tree-connection__main {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
   flex: 1;
   min-width: 0;
