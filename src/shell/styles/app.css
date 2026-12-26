@@ -256,7 +256,7 @@ button {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: 0 1px 0 2px;
+  padding: 0 4px 0 2px;
   user-select: none;
   white-space: pre;
 }
@@ -264,7 +264,7 @@ button {
 .terminal-gutter__row {
   display: flex;
   align-items: center;
-  gap: 1px;
+  gap: 4px;
   line-height: 1;
 }
 
